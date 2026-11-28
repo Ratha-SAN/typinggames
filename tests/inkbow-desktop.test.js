@@ -5,7 +5,7 @@ const {chromium,devices}=require(path.join(execSync('npm root -g').toString().tr
 const exe=require('fs').existsSync('/opt/pw-browsers/chromium')?'/opt/pw-browsers/chromium':undefined;
 const PORT=8790+Math.floor(Math.random()*100),URL=`http://localhost:${PORT}/inkbow.html`;
 let fails=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)fails++};
-const altLabel=p=>p.$eval('.tbar[data-fn="alt"] .slug b',b=>b.textContent).catch(()=>null);
+const altLabel=p=>p.$eval('.tbar[data-fn="alt2"] .slug b',b=>b.textContent).catch(()=>null);
 const devBtn=p=>p.$eval('.tb[data-t="dev"]',b=>b.textContent.trim());
 async function play(p){await p.waitForSelector('#gmenu button[data-m="play"]');await p.click('#gmenu button[data-m="play"]');await p.waitForTimeout(900)}
 const playing=p=>p.evaluate(()=>document.querySelector('.device').classList.contains('game')&&document.getElementById('gmenu').hidden);
@@ -18,9 +18,11 @@ const playing=p=>p.evaluate(()=>document.querySelector('.device').classList.cont
     const ctx=await b.newContext({viewport:{width:1440,height:900}});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
     await p.goto(URL);await p.evaluate(()=>localStorage.setItem('twDevice','mac'));await p.reload();
     await play(p);
-    ok(/Mac/.test(await devBtn(p)),'toolbar shows Mac');ok(await altLabel(p)==='⌥','Mac option key reads ⌥');
+    ok(/Mac/.test(await devBtn(p)),'toolbar shows Mac');
+    ok(await p.$$eval('.tbar[data-fn]',b=>['tab','caps','shift2','cmd'].every(k=>b.some(x=>x.dataset.fn===k))),'full Mac keyboard: tab, caps, both shifts, command');ok(await altLabel(p)==='⌥','Mac option key reads ⌥');
     await p.click('.tb[data-t="dev"]');await p.waitForTimeout(300);
-    ok(/PC/.test(await devBtn(p)),'click flips to PC');ok(await altLabel(p)==='AltGr','PC option key reads AltGr');
+    ok(/PC/.test(await devBtn(p)),'click flips to PC');ok(await altLabel(p)==='AltGr','PC right Alt reads AltGr');
+    ok(await p.$$eval('.tbar[data-fn]',b=>['ctrl','win','ctrl2'].every(k=>b.some(x=>x.dataset.fn===k))),'full PC keyboard: Ctrl, Win, right Ctrl');
     ok(/PC keyboard/.test(await p.textContent('#toast')),'toast names the keyboard');
     ok(await playing(p),'game keeps running across the switch');
     await p.reload();await play(p);
