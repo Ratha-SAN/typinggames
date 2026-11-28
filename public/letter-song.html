@@ -406,7 +406,7 @@ function draw(){
   // notes
   for(var i=0;i<G.notes.length;i++){var n=G.notes[i];
     if(n.hit){var pa=(now-n.hitAt)/180;if(pa>=1||!n.hitAt)continue; // a hit note swells and fades out quickly
-      var px=laneX(g,n.lane,g.hitY),pr=g.r*(1+pa*.45);ctx.save();ctx.globalAlpha=1-pa;stamp(noteSprite(g,n),px,g.hitY,pr/g.r);ctx.restore();continue}
+      ctx.save();ctx.globalAlpha=1-pa;stamp(noteSprite(g,n),n.hx,n.hy,n.hs*(1+pa*.45));ctx.restore();continue}
     var y=noteY(g,n);if(y<-g.r*2||y>H+g.r*2)continue;
     var s=scaleAt(g,y),xx=laneX(g,n.lane,y),rr=g.r*s;
     if(n===front&&G.frozen){y=g.hitY+Math.sin(now/140)*3;xx+=n.shake?Math.sin(now/25)*n.shake:0}
@@ -442,7 +442,7 @@ function loop(ts){
   if(G.wait&&front&&front.time<=G.t){G.frozen=true;G.t=front.time;G.frozenFor+=dt}
   else{G.frozen=false;G.frozenFor=0;var before=G.t;G.t+=dt;
     var b0=Math.floor((before-G.lead)/G.spb),b1=Math.floor((G.t-G.lead)/G.spb);if(b1>b0&&G.t>G.lead-G.spb*4&&!G.ending)tick(b1%4===0)}
-  if(!G.wait)G.notes.forEach(function(n){if(!n.hit&&!n.miss&&G.t-n.time>.42){n.miss=true;G.misses++}});
+  if(!G.wait)G.notes.forEach(function(n){if(!n.hit&&!n.miss&&G.t-n.time>WIN){n.miss=true;G.misses++}});
   if(!frontNote()&&!G.ending){G.ending=true;setTimeout(finish,900)}
   G.notes.forEach(function(n){if(n.shake)n.shake=Math.max(0,n.shake-dt*30)});
   var done=G.notes.filter(function(n){return n.hit||n.miss}).length;if(done===G.shown)return draw();G.shown=done;var pi=$("progInk");pi.setAttribute("stroke-dasharray",(100*done/G.notes.length)+" 200");pi.setAttribute("visibility",done?"visible":"hidden");
@@ -450,18 +450,22 @@ function loop(ts){
 }
 
 // ---------- input ----------
+var WIN=.65; // seconds either side of the line that still count as a hit (kept generous for small hands)
 function press(ch){
   if(!G||G.over||G.paused)return;
   if(/^[\x20-\x7e]$/.test(ch)){if(ch!==" ")say(T("latin"),"#b3262e",22);return}
   if(ALL.indexOf(ch)<0)return;
   var g=geo(),best=null,bd=1e9;
   G.notes.forEach(function(n){if(n.hit||n.miss||n.ch!==ch)return;var d=Math.abs(n.time-G.t);if(d<bd){bd=d;best=n}});
-  var front=frontNote(),win=G.wait?G.travel:.42; // waiting: the right letter counts as soon as its note is on screen
+  var front=frontNote(),win=G.wait?G.travel:WIN; // waiting: the right letter counts as soon as its note is on screen
   if(G.wait&&best!==front)best=null;
   if(best&&bd<=win){
-    best.hit=true;best.hitAt=performance.now();var first=best.wrong===0,great=G.wait?first:bd<.16;if(first)G.firstTry++;
+    // the note bursts where it is now (an early hit no longer jumps down to the line first)
+    var hy=G.frozen&&best===front?g.hitY:Math.max(-g.r,Math.min(H,noteY(g,best))),hs=scaleAt(g,hy);
+    best.hit=true;best.hitAt=performance.now();best.hx=laneX(g,best.lane,hy);best.hy=hy;best.hs=hs;
+    var first=best.wrong===0,great=G.wait?first:bd<.22;if(first)G.firstTry++;
     pluck(SCALE[best.lane%SCALE.length]+(best.lane>=4?12:0),.24,1);
-    var x=laneX(g,best.lane,g.hitY);splat(x,g.hitY,great);say(T(great?"great":"good"),great?"#b3262e":"#1d1a17",great?26:22,x,g.hitY-g.r*1.8);
+    var x=best.hx;splat(x,hy,great);say(T(great?"great":"good"),great?"#b3262e":"#1d1a17",great?26:22,x,hy-g.r*1.8);
   }else{
     boop();if(front){front.wrong++;front.shake=8;if(G.wait||Math.abs(front.time-G.t)<1.2)say(T("oops",{c:front.ch}),"#1d1a17",22,laneX(g,front.lane,g.hitY),g.hitY-g.r*1.9)}
   }
@@ -495,9 +499,9 @@ $("tapTypeBtn").onclick=function(){audio();focusKb()};
 cv.addEventListener("pointerdown",function(e){
   if(!G||G.over)return;e.preventDefault();var r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
   if(mode!=="tap"){focusKb();return}
-  var g=geo();if(y<g.hitY-g.r*2.4)return;var best=-1,bd=1e9;
+  var g=geo();if(y<Math.min(g.hitY-g.r*4,H*.5))return;var best=-1,bd=1e9; // the whole lower half of a lane is its button
   for(var l=0;l<g.N;l++){var d=Math.abs(laneX(g,l,g.hitY)-x);if(d<bd){bd=d;best=l}}
-  if(best>=0&&bd<g.laneW*.6)press(G.letters[best]);
+  if(best>=0&&bd<g.laneW*.9)press(G.letters[best]);
 });
 
 // ---------- the on-screen keyboard (computer only): NiDA keys in ink, with the song's letters washed in ----------
