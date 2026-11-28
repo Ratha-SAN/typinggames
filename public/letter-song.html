@@ -104,6 +104,16 @@ dialog::backdrop{background:rgba(29,26,23,.35)}
 body.desk #play{width:100%;max-width:860px;align-self:center}
 #vkb{display:none;flex:none;padding:2px 12px calc(12px + var(--sab))}
 body.desk.kbmode #vkb{display:block}
+/* phone "game keyboard": the same NiDA keys as plain buttons, so typing never goes through iOS text editing */
+body.vkmode:not(.desk) #vkb{display:block;padding:2px 3px calc(6px + var(--sab))}
+body.vkmode:not(.desk) .vbar{display:none}
+body.vkmode:not(.desk) .vrow{gap:3px;margin-top:4px}
+body.vkmode:not(.desk) .k{height:clamp(38px,6.4vh,48px)}
+body.vkmode:not(.desk) .k::before{border-width:1.6px;border-radius:7px 9px 6px 10px/9px 6px 10px 7px}
+body.vkmode:not(.desk) .k b{font-size:clamp(.95rem,4.6vw,1.2rem)}
+body.vkmode:not(.desk) .k i{font-size:.55rem;top:2px;left:3px}
+body.vkmode:not(.desk) .k.mod b{font-size:.9rem}
+body.desk #modeVk{display:none}
 .vbar{display:flex;gap:6px;justify-content:flex-end}
 .vbar .chip{font-size:.8rem;padding:5px 13px}
 .vrow{display:flex;gap:5px;margin-top:5px}
@@ -164,6 +174,7 @@ body.desk.kbmode #vkb{display:block}
   <div class="title"><h1 data-t="title"></h1><p data-t="sub"></p></div>
   <div class="opts">
    <button class="brush chip" type="button" id="modeKb" aria-pressed="true"><span data-t="modeKb"></span></button>
+   <button class="brush chip" type="button" id="modeVk" aria-pressed="false"><span data-t="modeVk"></span></button>
    <button class="brush chip" type="button" id="modeTap" aria-pressed="false"><span data-t="modeTap"></span></button>
    <button class="brush chip" type="button" id="waitBtn" aria-pressed="true"><span data-t="wait"></span></button>
   </div>
@@ -211,6 +222,7 @@ var TX={
  sub:["វាយអក្សរ តាមចង្វាក់ភ្លេង","Type the letters to the music"],
  modeKb:["⌨️ ក្ដារចុចទូរស័ព្ទ","⌨️ Phone keyboard"],
  modeKbD:["⌨️ ក្ដារចុច","⌨️ Keyboard"],
+ modeVk:["🎹 ក្ដារចុចក្នុងល្បែង","🎹 Game keyboard"],
  modeTap:["👆 ចុចរង្វង់","👆 Tap the circles"],
  wait:["🐢 រង់ចាំខ្ញុំ","🐢 Wait for me"],
  song:["បទ","Song"],
@@ -303,12 +315,17 @@ if(window.visualViewport){visualViewport.addEventListener("resize",fit);visualVi
 addEventListener("resize",fit);
 var mq=window.matchMedia?matchMedia("(hover:hover) and (pointer:fine)"):null;
 if(mq&&mq.addEventListener)mq.addEventListener("change",fit);
-function setDesk(){var d=!!(mq&&mq.matches)&&innerWidth>=760;if(d===desk)return;desk=d;document.body.classList.toggle("desk",d);cueKey="";applyLang()}
+function setDesk(){var d=!!(mq&&mq.matches)&&innerWidth>=760;if(d===desk)return;desk=d;document.body.classList.toggle("desk",d);cueKey="";if(kbReady)renderKb();setPressed();applyLang()}
 
 // ---------- game state ----------
 var cv=$("cv"),ctx=cv.getContext("2d"),W=0,H=0,DPR=1,grain=null,bg=null,bgKey="";
 var G=null; // {song, letters, notes, t, secPerBeat, travel, wait, tap, over, ...}
-var mode=store("kidsMode")==="tap"?"tap":"kb",waitOn=store("kidsWait")!=="off";
+// modes: kb = the device keyboard, vk = our on-screen keys (phones), tap = tap the circles.
+// iPhone default is vk: iOS stalls the page ~200ms on every software-keyboard key, which makes hits choppy
+var IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+var mode=store("kidsMode");if(mode!=="tap"&&mode!=="kb"&&mode!=="vk")mode=IOS?"vk":"kb";
+function md(){return desk&&mode==="vk"?"kb":mode}
+var waitOn=store("kidsWait")!=="off";
 var fx=[]; // ink splats and words
 var lastT=0,raf=0;
 
@@ -416,7 +433,7 @@ function draw(){
   // hint over the waiting note
   if(front&&G.frozen&&G.frozenFor>0.9){var hx=laneX(g,front.lane,g.hitY),hy=g.hitY-g.r*2.6;
     ctx.save();ctx.globalAlpha=Math.min(1,(G.frozenFor-.9)*2);var hf='600 '+Math.round(g.r*.62)+'px "UI Latin","Noto Serif Khmer",sans-serif';
-    var ht=T(mode==="tap"?"tapIt":"typeIt",{c:front.ch}),kn=desk&&mode==="kb"?keyName(front.ch):"";if(kn)ht+=" · "+kn;
+    var ht=T(md()==="tap"?"tapIt":"typeIt",{c:front.ch}),kn=desk&&md()==="kb"?keyName(front.ch):"";if(kn)ht+=" · "+kn;
     words(ht,hf,"#1d1a17",hx,hy,true);
     brushLine(hx,hy+10,hx,g.hitY-g.r*1.35,3,7,.8);brushLine(hx-7,g.hitY-g.r*1.55,hx,g.hitY-g.r*1.3,3,8,.8);brushLine(hx+7,g.hitY-g.r*1.55,hx,g.hitY-g.r*1.3,3,9,.8);ctx.restore()}
   // splats and words
@@ -446,7 +463,7 @@ function loop(ts){
   if(G.wait&&front&&front.time<=G.t){G.frozen=true;G.t=front.time;G.frozenFor+=dt}
   else{G.frozen=false;G.frozenFor=0;var before=G.t;G.t+=dt;
     var b0=Math.floor((before-G.lead)/G.spb),b1=Math.floor((G.t-G.lead)/G.spb);if(b1>b0&&G.t>G.lead-G.spb*4&&!G.ending)tick(b1%4===0)}
-  if(!G.wait)G.notes.forEach(function(n){if(!n.hit&&!n.miss&&G.t-n.time>WIN){n.miss=true;G.misses++}});
+  var win=hitWin();if(!G.wait)G.notes.forEach(function(n){if(!n.hit&&!n.miss&&G.t-n.time>win){n.miss=true;G.misses++}});
   if(!frontNote()&&!G.ending){G.ending=true;setTimeout(finish,900)}
   G.notes.forEach(function(n){if(n.shake)n.shake=Math.max(0,n.shake-dt*30)});
   var done=G.notes.filter(function(n){return n.hit||n.miss}).length;if(done===G.shown)return draw();G.shown=done;var pi=$("progInk");pi.setAttribute("stroke-dasharray",(100*done/G.notes.length)+" 200");pi.setAttribute("visibility",done?"visible":"hidden");
@@ -454,20 +471,23 @@ function loop(ts){
 }
 
 // ---------- input ----------
-var WIN=.65; // seconds either side of the line that still count as a hit (kept generous for small hands)
+// a hit needs the falling note to cover at least 70% of its target circle: for two equal circles that is a
+// centre distance of 0.476 r or less; turned into seconds at the note's falling speed
+function hitWin(){var g=geo();return .476*g.r*G.travel/(g.hitY+g.r*2)}
 function press(ch){
   if(!G||G.over||G.paused)return;
   if(/^[\x20-\x7e]$/.test(ch)){if(ch!==" ")say(T("latin"),"#b3262e",22);return}
   if(ALL.indexOf(ch)<0)return;
   var g=geo(),best=null,bd=1e9;
   G.notes.forEach(function(n){if(n.hit||n.miss||n.ch!==ch)return;var d=Math.abs(n.time-G.t);if(d<bd){bd=d;best=n}});
-  var front=frontNote(),win=G.wait?G.travel:WIN; // waiting: the right letter counts as soon as its note is on screen
+  var front=frontNote(),win=hitWin();
   if(G.wait&&best!==front)best=null;
-  if(best&&bd<=win){
+  if(best&&bd>win)return; // the right letter, but its note is not on the circle yet: no hit, and no telling-off
+  if(best){
     // the note bursts where it is now (an early hit no longer jumps down to the line first)
     var hy=G.frozen&&best===front?g.hitY:Math.max(-g.r,Math.min(H,noteY(g,best))),hs=scaleAt(g,hy);
     best.hit=true;best.hitAt=performance.now();best.hx=laneX(g,best.lane,hy);best.hy=hy;best.hs=hs;
-    var first=best.wrong===0,great=G.wait?first:bd<.22;if(first)G.firstTry++;
+    var first=best.wrong===0,great=G.wait?first:bd<win*.5;if(first)G.firstTry++;
     pluck(SCALE[best.lane%SCALE.length]+(best.lane>=4?12:0),.24,1);
     var x=best.hx;splat(x,hy,great);say(T(great?"great":"good"),great?"#b3262e":"#1d1a17",great?26:22,x,hy-g.r*1.8);
   }else{
@@ -505,14 +525,14 @@ kin.addEventListener("keydown",function(e){
   var k=window.NIDA&&NIDA[plat][e.code];if(!k)return;var ch=k[e.shiftKey?1:0];if(ALL.indexOf(ch)<0&&!/[ក-៿]/.test(ch))return;
   e.preventDefault();press(ch);
 });
-kin.addEventListener("blur",function(){var g0=G;if(g0&&!g0.over&&mode==="kb")setTimeout(function(){if(G===g0&&mode==="kb"&&document.activeElement!==kin&&!G.over){G.paused=true;$("tapType").classList.add("on")}},120)});
+kin.addEventListener("blur",function(){var g0=G;if(g0&&!g0.over&&md()==="kb")setTimeout(function(){if(G===g0&&md()==="kb"&&document.activeElement!==kin&&!G.over){G.paused=true;$("tapType").classList.add("on")}},120)});
 kin.addEventListener("focus",function(){$("tapType").classList.remove("on");if(G&&!G.over){G.paused=false;lastT=0}});
-function focusKb(){if(mode!=="kb")return;kin.focus({preventScroll:true});setTimeout(fit,350)}
+function focusKb(){if(md()!=="kb")return;kin.focus({preventScroll:true});setTimeout(fit,350)}
 $("tapTypeBtn").onclick=function(){audio();focusKb()};
 // tapping the canvas: in tap mode the bottom of a lane is its button; in keyboard mode it brings the keyboard back
 cv.addEventListener("pointerdown",function(e){
   if(!G||G.over)return;e.preventDefault();var r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
-  if(mode!=="tap"){focusKb();return}
+  if(md()!=="tap"){focusKb();return}
   var g=geo();if(y<Math.min(g.hitY-g.r*4,H*.5))return;var best=-1,bd=1e9; // the whole lower half of a lane is its button
   for(var l=0;l<g.N;l++){var d=Math.abs(laneX(g,l,g.hitY)-x);if(d<bd){bd=d;best=l}}
   if(best>=0&&bd<g.laneW*.9)press(G.letters[best]);
@@ -534,9 +554,14 @@ function esc(c){return c.replace(/&/g,"&amp;").replace(/</g,"&lt;")}
 // which key and layer types a letter: [code, 0 base / 1 Shift]
 function keyOf(ch){var m=keyMap[plat];if(!m){m=keyMap[plat]={};var L=window.NIDA&&NIDA[plat]||{};for(var c in L)for(var y=0;y<2;y++)if(L[c][y]&&!(L[c][y] in m))m[L[c][y]]=[c,y]}return m[ch]||null}
 function keyName(ch){var m=keyOf(ch);return m?(m[1]?"Shift + ":"")+m[0].replace(/^Key/,""):""}
+// a phone gets the NiDA rows as Gboard shows them: no Tab/Caps/Enter or modifier row
+var PROWS=["Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal",
+ "KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft BracketRight",
+ "KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon Quote Backslash",
+ "ShiftLeft:1.5 KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash Backspace:1.5"];
 function renderKb(){
   var L=window.NIDA&&NIDA[plat]||{};
-  vkeys.innerHTML=ROWS.concat(LOW[plat]).map(function(r){return '<div class="vrow">'+r.split(" ").map(function(s){
+  vkeys.innerHTML=(desk?ROWS.concat(LOW[plat]):PROWS).map(function(r){return '<div class="vrow">'+r.split(" ").map(function(s){
     var p=s.split(":"),c=p[0],k=L[c],st=' style="flex:'+(p[1]||1)+' 1 0"';
     if(!k)return '<button type="button" tabindex="-1" class="k mod" data-c="'+c+'"'+st+'><b>'+(MODS[plat][c]||"")+'</b></button>';
     return '<button type="button" tabindex="-1" class="k" data-c="'+c+'"'+st+'><s class="w"></s><i>'+esc(kfmt(k[1]))+'</i><b>'+esc(kfmt(k[0]))+'</b></button>'}).join("")+'</div>'}).join("");
@@ -547,7 +572,7 @@ function setLatch(on){latch=on;$("vkb").classList.toggle("sh",on);["ShiftLeft","
 function flash(c){Array.prototype.forEach.call(kels(c),function(el){el.classList.add("hit");setTimeout(function(){el.classList.remove("hit")},160)})}
 // teaching cues: washes on this song's keys, a red seal ring on the next key (and Shift); touched only when the target changes
 function cues(){
-  if(!desk)return;var f=G&&!G.over?frontNote():null,key=G?plat+G.letters.join("")+"|"+(f?f.ch:""):"";
+  if(!desk&&md()!=="vk")return;var f=G&&!G.over?frontNote():null,key=G?plat+G.letters.join("")+"|"+(f?f.ch:""):"";
   if(key===cueKey)return;cueKey=key;
   Array.prototype.forEach.call(vkeys.querySelectorAll(".k"),function(el){el.classList.remove("tgt");var w=el.querySelector(".w");if(w)w.style.background=""});
   if(!G)return;var cols={};
@@ -556,16 +581,19 @@ function cues(){
   var m=f&&keyOf(f.ch);if(!m)return;
   (m[1]?[m[0],"ShiftLeft","ShiftRight"]:[m[0]]).forEach(function(c){Array.prototype.forEach.call(kels(c),function(el){el.classList.add("tgt")})});
 }
-// mousedown + preventDefault keeps the hidden textarea focused, so the game does not pause
-$("vkb").addEventListener("mousedown",function(e){
-  e.preventDefault();var el=e.target.closest(".k");if(!el)return;var c=el.getAttribute("data-c"),k=window.NIDA&&NIDA[plat][c];
-  flash(c);if(G&&!G.over&&document.activeElement!==kin)focusKb();
+// mousedown + preventDefault keeps the hidden textarea focused, so the game does not pause;
+// touchstart (one per finger) answers at once on phones, with no click delay and no focus change
+$("vkb").addEventListener("mousedown",function(e){e.preventDefault();vkey(e.target)});
+$("vkb").addEventListener("touchstart",function(e){e.preventDefault();for(var i=0;i<e.changedTouches.length;i++)vkey(e.changedTouches[i].target)},{passive:false});
+function vkey(t){
+  var el=t&&t.closest&&t.closest(".k");if(!el)return;var c=el.getAttribute("data-c"),k=window.NIDA&&NIDA[plat][c];
+  audio();flash(c);if(G&&!G.over&&document.activeElement!==kin)focusKb();
   if(c==="ShiftLeft"||c==="ShiftRight"){setLatch(!latch);return}
   if(!k)return;var ch=k[latch?1:0];setLatch(false);if(ch&&/[\u1780-\u17ff]/.test(ch))press(ch);
-});
+}
 function setPlat(p){plat=p;store("kidsPlat",p);renderKb()}
 $("platWin").onclick=function(){setPlat("windows")};$("platMac").onclick=function(){setPlat("mac")};
-renderKb();
+var kbReady=true;renderKb();
 
 // ---------- flow ----------
 function start(i){
@@ -576,7 +604,7 @@ function start(i){
      paused:false,over:false,ending:false,misses:0,firstTry:0};
   fx=[];spr={};document.body.classList.add("playing");$("done").classList.remove("on");$("tapType").classList.remove("on");
   $("lvName").textContent=letters.join(" ");$("progInk").setAttribute("stroke-dasharray","0 200");$("progInk").setAttribute("visibility","hidden");
-  if(mode==="kb")focusKb();else kin.blur();
+  if(md()==="kb")focusKb();else kin.blur();
   requestAnimationFrame(function(){fit();say(T("ready"),"#1d1a17",30,W/2,H*.42)});
   if(!raf){lastT=0;raf=requestAnimationFrame(loop)}
 }
@@ -604,12 +632,13 @@ function renderSongs(){
     b.setAttribute("aria-label",T("song")+" "+(i+1)+": "+ls+", "+st+"/3");
     b.onclick=function(){start(i)};box.appendChild(b)});
 }
-function setPressed(){document.body.classList.toggle("kbmode",mode==="kb");$("modeKb").setAttribute("aria-pressed",mode==="kb");$("modeTap").setAttribute("aria-pressed",mode==="tap");$("waitBtn").setAttribute("aria-pressed",waitOn)}
+function setPressed(){document.body.classList.toggle("kbmode",md()==="kb");document.body.classList.toggle("vkmode",md()==="vk");$("modeKb").setAttribute("aria-pressed",md()==="kb");$("modeVk").setAttribute("aria-pressed",mode==="vk");$("modeTap").setAttribute("aria-pressed",mode==="tap");$("waitBtn").setAttribute("aria-pressed",waitOn)}
 $("modeKb").onclick=function(){mode="kb";store("kidsMode","kb");setPressed()};
+$("modeVk").onclick=function(){mode="vk";store("kidsMode","vk");setPressed()};
 $("modeTap").onclick=function(){mode="tap";store("kidsMode","tap");setPressed()};
 $("waitBtn").onclick=function(){waitOn=!waitOn;store("kidsWait",waitOn?"on":"off");setPressed()};
 function sndLabel(){[$("sndBtn"),$("sndBtn2")].forEach(function(b){b.textContent=muted?"🔇":"🔊";b.setAttribute("aria-label",muted?"Sound off":"Sound on")})}
-[$("sndBtn"),$("sndBtn2")].forEach(function(b){b.onclick=function(){muted=!muted;store("sfx",muted?"off":"on");sndLabel();if(!muted)pluck(4,.2,.6);if(G&&mode==="kb"&&!G.over)focusKb()}});
+[$("sndBtn"),$("sndBtn2")].forEach(function(b){b.onclick=function(){muted=!muted;store("sfx",muted?"off":"on");sndLabel();if(!muted)pluck(4,.2,.6);if(G&&md()==="kb"&&!G.over)focusKb()}});
 function applyLang(){
   document.documentElement.lang=lang;store("lang",lang);
   document.querySelectorAll("[data-t]").forEach(function(el){el.textContent=T(el.getAttribute("data-t"))});
