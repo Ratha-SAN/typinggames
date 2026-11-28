@@ -99,6 +99,29 @@ dialog::backdrop{background:rgba(29,26,23,.35)}
 .sheet li b{white-space:nowrap}
 .sheet p{margin:0 0 12px;color:var(--ink2);line-height:1.6}
 .sheet .row{display:flex;justify-content:flex-end}
+
+/* ---------- computer: a centred column and an ink-drawn NiDA keyboard under the stage ---------- */
+body.desk #play{width:100%;max-width:860px;align-self:center}
+#vkb{display:none;flex:none;padding:2px 12px calc(12px + var(--sab))}
+body.desk.kbmode #vkb{display:block}
+.vbar{display:flex;gap:6px;justify-content:flex-end}
+.vbar .chip{font-size:.8rem;padding:5px 13px}
+.vrow{display:flex;gap:5px;margin-top:5px}
+.k{position:relative;flex:1 1 0;min-width:0;height:clamp(32px,6vh,50px);border:0;background:transparent;padding:0;display:flex;align-items:center;justify-content:center;line-height:1;font-family:"Noto Serif Khmer",var(--font);color:var(--ink)}
+.k::before{content:"";position:absolute;inset:0;border:2px solid var(--ink);border-radius:10px 13px 9px 14px/12px 9px 14px 10px;background:rgba(255,255,255,.3)}
+.k:nth-child(3n)::before{border-radius:13px 9px 14px 10px/9px 13px 10px 14px;transform:rotate(.7deg)}
+.k:nth-child(3n+1)::before{transform:rotate(-.6deg)}
+.k .w{position:absolute;inset:4px;border-radius:40% 60% 55% 45%/55% 45% 60% 40%;opacity:.55;filter:blur(3px)}
+.k i{position:absolute;top:3px;left:6px;font-style:normal;font-size:.72rem;color:var(--ink2)}
+.k b{position:relative;font-weight:600;font-size:clamp(1rem,2.6vh,1.35rem)}
+.k.mod b{font-family:var(--font);font-size:.78rem;color:var(--ink2)}
+.k.tgt::before{border:3.4px solid var(--seal);animation:tgt 1s ease-in-out infinite}
+.k.tgt b,.k.tgt i{color:var(--seal)}
+.k.hit::before,.k.on::before{background:var(--ink)}
+.k.hit b,.k.hit i,.k.on b{color:var(--paper)}
+#vkb.sh .k:not(.mod) b{opacity:.35;font-size:.95rem}
+#vkb.sh .k i{font-size:1.15rem;font-weight:600;color:var(--ink);top:auto;left:auto;position:relative;margin-right:4px}
+@keyframes tgt{50%{transform:scale(1.06) rotate(-1deg)}}
 @media (prefers-reduced-motion:reduce){#mascot .bob{animation:none!important}}
 #mascot .bob{animation:bob 2.4s ease-in-out infinite;transform-origin:50% 90%}
 @keyframes bob{50%{transform:translateY(-4px) rotate(-1.5deg)}}
@@ -164,6 +187,7 @@ dialog::backdrop{background:rgba(29,26,23,.35)}
     <div class="row"><button class="brush" type="button" id="againBtn"><span data-t="again"></span></button><button class="brush solid" type="button" id="nextBtn"><span data-t="next"></span></button></div>
     <button class="brush chip" type="button" id="homeBtn"><span data-t="home"></span></button></div>
   </div>
+  <div id="vkb" aria-label="Keyboard"><div class="vbar"><button class="brush chip" type="button" id="platWin" aria-pressed="false"><span>Windows</span></button><button class="brush chip" type="button" id="platMac" aria-pressed="false"><span>Mac</span></button></div><div id="vkeys"></div></div>
  </section>
 </div>
 
@@ -186,6 +210,7 @@ var TX={
  title:["ចម្រៀងអក្សរ","Letter Song"],
  sub:["វាយអក្សរ តាមចង្វាក់ភ្លេង","Type the letters to the music"],
  modeKb:["⌨️ ក្ដារចុចទូរស័ព្ទ","⌨️ Phone keyboard"],
+ modeKbD:["⌨️ ក្ដារចុច","⌨️ Keyboard"],
  modeTap:["👆 ចុចរង្វង់","👆 Tap the circles"],
  wait:["🐢 រង់ចាំខ្ញុំ","🐢 Wait for me"],
  song:["បទ","Song"],
@@ -196,6 +221,8 @@ var TX={
  ok:["យល់ហើយ","Got it"],
  tapType:["ចុចទីនេះ ដើម្បីវាយ","Tap here to type"],
  tapTypeHelp:["ក្ដារចុចខ្មែរនឹងបើកនៅខាងក្រោម។ ចុច 🌐 ដើម្បីប្ដូរទៅខ្មែរ។","The Khmer keyboard opens below. Tap 🌐 to switch to Khmer."],
+ tapTypeD:["ចុចទីនេះ ដើម្បីវាយបន្ត","Click here to keep typing"],
+ tapTypeHelpD:["ប្រើក្ដារចុចរបស់អ្នក ឬចុចគ្រាប់ចុចខាងក្រោម។","Use your keyboard or click the keys below."],
  typeIt:["វាយ {c}","Type {c}"],
  tapIt:["ចុច {c}","Tap {c}"],
  great:["ល្អណាស់!","Great!"],
@@ -217,7 +244,9 @@ var HELP=[
  ["ក្នុងល្បែង ចុច 🌐 លើក្ដារចុច ដើម្បីប្ដូរទៅខ្មែរ","In the game, tap 🌐 on the keyboard to switch to Khmer"]
 ];
 var lang=store("lang")==="en"?"en":"km";
-function T(k,vars){var v=(TX[k]||[k,k])[lang==="km"?0:1];if(vars)for(var n in vars)v=v.replace("{"+n+"}",vars[n]);return v}
+var desk=false; // a computer: fine pointer that can hover, and a wide window
+// on a computer, a key with a "D" twin uses the desktop wording
+function T(k,vars){var v=((desk&&TX[k+"D"])||TX[k]||[k,k])[lang==="km"?0:1];if(vars)for(var n in vars)v=v.replace("{"+n+"}",vars[n]);return v}
 function kmNum(n){return lang==="km"?String(n).replace(/[0-9]/g,function(d){return String.fromCharCode(0x17E0+(+d))}):String(n)}
 
 // ---------- songs: the 33 consonants in alphabet order, a few at a time ----------
@@ -263,12 +292,16 @@ function fanfare(){[0,4,7,12,16].forEach(function(s,i){setTimeout(function(){plu
 
 // ---------- layout: fit the visible area above the phone keyboard ----------
 function fit(){
+  setDesk();
   var vv=window.visualViewport,h=vv?vv.height:innerHeight,top=vv?vv.offsetTop:0;
   document.documentElement.style.setProperty("--vh",h+"px");document.documentElement.style.setProperty("--vtop",top+"px");
   resize();
 }
 if(window.visualViewport){visualViewport.addEventListener("resize",fit);visualViewport.addEventListener("scroll",fit)}
 addEventListener("resize",fit);
+var mq=window.matchMedia?matchMedia("(hover:hover) and (pointer:fine)"):null;
+if(mq&&mq.addEventListener)mq.addEventListener("change",fit);
+function setDesk(){var d=!!(mq&&mq.matches)&&innerWidth>=760;if(d===desk)return;desk=d;document.body.classList.toggle("desk",d);cueKey="";applyLang()}
 
 // ---------- game state ----------
 var cv=$("cv"),ctx=cv.getContext("2d"),W=0,H=0,DPR=1,grain=null;
@@ -355,7 +388,8 @@ function draw(){
   // hint over the waiting note
   if(front&&G.frozen&&G.frozenFor>0.9){var hx=laneX(g,front.lane,g.hitY),hy=g.hitY-g.r*2.6;
     ctx.save();ctx.globalAlpha=Math.min(1,(G.frozenFor-.9)*2);ctx.fillStyle="#1d1a17";ctx.font='600 '+Math.round(g.r*.62)+'px "UI Latin","Noto Serif Khmer",sans-serif';ctx.textAlign="center";
-    ctx.fillText(T(mode==="tap"?"tapIt":"typeIt",{c:front.ch}),Math.max(70,Math.min(W-70,hx)),hy);
+    var ht=T(mode==="tap"?"tapIt":"typeIt",{c:front.ch}),kn=desk&&mode==="kb"?keyName(front.ch):"";if(kn)ht+=" · "+kn;
+    var tw=ctx.measureText(ht).width/2+8;ctx.fillText(ht,Math.max(tw,Math.min(W-tw,hx)),hy);
     brushLine(hx,hy+10,hx,g.hitY-g.r*1.35,3,7,.8);brushLine(hx-7,g.hitY-g.r*1.55,hx,g.hitY-g.r*1.3,3,8,.8);brushLine(hx+7,g.hitY-g.r*1.55,hx,g.hitY-g.r*1.3,3,9,.8);ctx.restore()}
   // splats and words
   for(i=fx.length-1;i>=0;i--){var f=fx[i],age=(now-f.t0)/1000;if(age>f.life){fx.splice(i,1);continue}
@@ -372,7 +406,7 @@ function frontNote(){if(!G)return null;for(var i=0;i<G.notes.length;i++){var n=G
 
 // ---------- loop ----------
 function loop(ts){
-  raf=requestAnimationFrame(loop);var dt=Math.min(.05,(ts-(lastT||ts))/1000);lastT=ts;
+  raf=requestAnimationFrame(loop);var dt=Math.min(.05,(ts-(lastT||ts))/1000);lastT=ts;cues();
   if(!G||G.paused||G.over){draw();return}
   var front=frontNote();
   if(G.wait&&front&&front.time<=G.t){G.frozen=true;G.t=front.time;G.frozenFor+=dt}
@@ -414,8 +448,9 @@ kin.addEventListener("input",function(){if(!composing)flush()});
 function flush(){var v=kin.value;kin.value="";Array.from(v).forEach(press)}
 // a computer without a Khmer layout: map physical keys through the NiDA layout so the game still works
 kin.addEventListener("keydown",function(e){
+  if(desk)flash(e.code);
   if(e.ctrlKey||e.metaKey||e.altKey||!/^[\x21-\x7e]$/.test(e.key||""))return;
-  var k=window.NIDA&&NIDA.windows[e.code];if(!k)return;var ch=k[e.shiftKey?1:0];if(ALL.indexOf(ch)<0&&!/[ក-៿]/.test(ch))return;
+  var k=window.NIDA&&NIDA[plat][e.code];if(!k)return;var ch=k[e.shiftKey?1:0];if(ALL.indexOf(ch)<0&&!/[ក-៿]/.test(ch))return;
   e.preventDefault();press(ch);
 });
 kin.addEventListener("blur",function(){var g0=G;if(g0&&!g0.over&&mode==="kb")setTimeout(function(){if(G===g0&&mode==="kb"&&document.activeElement!==kin&&!G.over){G.paused=true;$("tapType").classList.add("on")}},120)});
@@ -430,6 +465,55 @@ cv.addEventListener("pointerdown",function(e){
   for(var l=0;l<g.N;l++){var d=Math.abs(laneX(g,l,g.hitY)-x);if(d<bd){bd=d;best=l}}
   if(best>=0&&bd<g.laneW*.6)press(G.letters[best]);
 });
+
+// ---------- the on-screen keyboard (computer only): NiDA keys in ink, with the song's letters washed in ----------
+var plat=store("kidsPlat");if(plat!=="mac"&&plat!=="windows")plat=/Mac/.test(navigator.platform||"")?"mac":"windows";
+var ROWS=["Backquote Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal Backspace:1.6",
+ "Tab:1.5 KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft BracketRight Backslash:1.1",
+ "CapsLock:1.8 KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon Quote Enter:1.8",
+ "ShiftLeft:2.3 KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash ShiftRight:2.3"];
+var LOW={windows:"ControlLeft:1.4 AltLeft:1.4 Space:9 AltRight:1.4 ControlRight:1.4",mac:"ControlLeft:1.4 AltLeft:1.4 MetaLeft:1.6 Space:7.2 MetaRight:1.6 AltRight:1.4"};
+var MODS={windows:{Backspace:"⌫",Tab:"Tab",CapsLock:"Caps",Enter:"Enter",ShiftLeft:"Shift",ShiftRight:"Shift",ControlLeft:"Ctrl",ControlRight:"Ctrl",AltLeft:"Alt",AltRight:"AltGr",Space:""},
+ mac:{Backspace:"⌫",Tab:"tab",CapsLock:"caps",Enter:"return",ShiftLeft:"shift",ShiftRight:"shift",ControlLeft:"control",AltLeft:"option",AltRight:"option",MetaLeft:"command",MetaRight:"command",Space:""}};
+var vkeys=$("vkeys"),latch=false,cueKey="",keyMap={};
+// how a key glyph is shown: dependent vowels and signs sit on a dotted circle, zero-width marks stay blank
+function kfmt(c){if(!c||/^[\u200b-\u200d\u2060]+$/.test(c))return "";var u=c.charCodeAt(0);return (u>=0x17B6&&u<=0x17D3)||u===0x17DD?"◌"+c:c}
+function esc(c){return c.replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+// which key and layer types a letter: [code, 0 base / 1 Shift]
+function keyOf(ch){var m=keyMap[plat];if(!m){m=keyMap[plat]={};var L=window.NIDA&&NIDA[plat]||{};for(var c in L)for(var y=0;y<2;y++)if(L[c][y]&&!(L[c][y] in m))m[L[c][y]]=[c,y]}return m[ch]||null}
+function keyName(ch){var m=keyOf(ch);return m?(m[1]?"Shift + ":"")+m[0].replace(/^Key/,""):""}
+function renderKb(){
+  var L=window.NIDA&&NIDA[plat]||{};
+  vkeys.innerHTML=ROWS.concat(LOW[plat]).map(function(r){return '<div class="vrow">'+r.split(" ").map(function(s){
+    var p=s.split(":"),c=p[0],k=L[c],st=' style="flex:'+(p[1]||1)+' 1 0"';
+    if(!k)return '<button type="button" tabindex="-1" class="k mod" data-c="'+c+'"'+st+'><b>'+(MODS[plat][c]||"")+'</b></button>';
+    return '<button type="button" tabindex="-1" class="k" data-c="'+c+'"'+st+'><s class="w"></s><i>'+esc(kfmt(k[1]))+'</i><b>'+esc(kfmt(k[0]))+'</b></button>'}).join("")+'</div>'}).join("");
+  $("platWin").setAttribute("aria-pressed",plat==="windows");$("platMac").setAttribute("aria-pressed",plat==="mac");cueKey="";setLatch(false);cues();
+}
+function kels(c){return vkeys.querySelectorAll('[data-c="'+c+'"]')}
+function setLatch(on){latch=on;$("vkb").classList.toggle("sh",on);["ShiftLeft","ShiftRight"].forEach(function(c){Array.prototype.forEach.call(kels(c),function(el){el.classList.toggle("on",on)})})}
+function flash(c){Array.prototype.forEach.call(kels(c),function(el){el.classList.add("hit");setTimeout(function(){el.classList.remove("hit")},160)})}
+// teaching cues: washes on this song's keys, a red seal ring on the next key (and Shift); touched only when the target changes
+function cues(){
+  if(!desk)return;var f=G&&!G.over?frontNote():null,key=G?plat+G.letters.join("")+"|"+(f?f.ch:""):"";
+  if(key===cueKey)return;cueKey=key;
+  Array.prototype.forEach.call(vkeys.querySelectorAll(".k"),function(el){el.classList.remove("tgt");var w=el.querySelector(".w");if(w)w.style.background=""});
+  if(!G)return;var cols={};
+  G.letters.forEach(function(c,l){var m=keyOf(c);if(m)(cols[m[0]]=cols[m[0]]||[]).push(WASH[l%4])});
+  Object.keys(cols).forEach(function(c){var a=cols[c];Array.prototype.forEach.call(kels(c),function(el){el.querySelector(".w").style.background=a.length>1?"linear-gradient(90deg,"+a[0]+" 50%,"+a[1]+" 50%)":a[0]})});
+  var m=f&&keyOf(f.ch);if(!m)return;
+  (m[1]?[m[0],"ShiftLeft","ShiftRight"]:[m[0]]).forEach(function(c){Array.prototype.forEach.call(kels(c),function(el){el.classList.add("tgt")})});
+}
+// mousedown + preventDefault keeps the hidden textarea focused, so the game does not pause
+$("vkb").addEventListener("mousedown",function(e){
+  e.preventDefault();var el=e.target.closest(".k");if(!el)return;var c=el.getAttribute("data-c"),k=window.NIDA&&NIDA[plat][c];
+  flash(c);if(G&&!G.over&&document.activeElement!==kin)focusKb();
+  if(c==="ShiftLeft"||c==="ShiftRight"){setLatch(!latch);return}
+  if(!k)return;var ch=k[latch?1:0];setLatch(false);if(ch&&/[\u1780-\u17ff]/.test(ch))press(ch);
+});
+function setPlat(p){plat=p;store("kidsPlat",p);renderKb()}
+$("platWin").onclick=function(){setPlat("windows")};$("platMac").onclick=function(){setPlat("mac")};
+renderKb();
 
 // ---------- flow ----------
 function start(i){
@@ -452,7 +536,7 @@ function finish(){
   $("doneText").textContent=T("doneText",{n:kmNum(n),m:kmNum(m)});$("nextBtn").hidden=G.i>=SONGS.length-1;
   $("done").classList.add("on");fanfare();kin.blur();renderSongs();
 }
-function goHome(){if(G)G.over=true;G=null;kin.blur();document.body.classList.remove("playing");cancelAnimationFrame(raf);raf=0;renderSongs();fit()}
+function goHome(){if(G)G.over=true;G=null;cues();kin.blur();document.body.classList.remove("playing");cancelAnimationFrame(raf);raf=0;renderSongs();fit()}
 $("backBtn").onclick=goHome;$("homeBtn").onclick=goHome;
 $("againBtn").onclick=function(){start(G.i)};
 $("nextBtn").onclick=function(){start(Math.min(SONGS.length-1,G.i+1))};
@@ -468,7 +552,7 @@ function renderSongs(){
     b.setAttribute("aria-label",T("song")+" "+(i+1)+": "+ls+", "+st+"/3");
     b.onclick=function(){start(i)};box.appendChild(b)});
 }
-function setPressed(){$("modeKb").setAttribute("aria-pressed",mode==="kb");$("modeTap").setAttribute("aria-pressed",mode==="tap");$("waitBtn").setAttribute("aria-pressed",waitOn)}
+function setPressed(){document.body.classList.toggle("kbmode",mode==="kb");$("modeKb").setAttribute("aria-pressed",mode==="kb");$("modeTap").setAttribute("aria-pressed",mode==="tap");$("waitBtn").setAttribute("aria-pressed",waitOn)}
 $("modeKb").onclick=function(){mode="kb";store("kidsMode","kb");setPressed()};
 $("modeTap").onclick=function(){mode="tap";store("kidsMode","tap");setPressed()};
 $("waitBtn").onclick=function(){waitOn=!waitOn;store("kidsWait",waitOn?"on":"off");setPressed()};
