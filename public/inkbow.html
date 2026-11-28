@@ -155,8 +155,7 @@ textarea.txt::selection{background:rgba(240,162,58,.45);color:transparent}
 .fixedpaper .fan{left:var(--cx,var(--rx,50%))} /* with a fixed page the keys and typebars stay put; only the guide travels */
 .fan{position:absolute;left:var(--rx,50%);top:var(--py,-14px);width:0;height:0;z-index:3;pointer-events:none}
 .fan svg{position:absolute;overflow:visible}
-.fan svg.hands{z-index:5;pointer-events:none}.fan svg.hands path{fill:currentColor;fill-opacity:.09;stroke:currentColor;stroke-width:2.3;stroke-dasharray:.1 3.8;stroke-linecap:round;stroke-linejoin:round}
-.fan svg.hands{color:#3a3530}[data-keys=pen] .fan svg.hands{color:#1f3a93}[data-keys=black] .fan svg.hands,[data-keys=teen] .fan svg.hands{color:#e9e4d8}
+.fan svg.hands{z-index:5;pointer-events:none}.fan svg.hands path{fill:none;stroke:#2ee6ff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:d .14s ease-out} /* glowing cyan outlines; a finger glides to its key */
 .fan{transform:scale(var(--fk,1));transform-origin:0 0}
 .tbar{position:absolute;left:0;top:0;width:0;height:0}
 .arm{position:absolute;top:0;transform-style:preserve-3d;transform-origin:50% var(--pv)}
@@ -1107,7 +1106,7 @@ function buildBars(){
   const path=pts=>'M'+pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L');
   const sv=`<svg width="1" height="1">`+rests.map(r=>`<path d="${path(r)}" fill="none" stroke="#0b0a09" stroke-width="${(sh*1.12).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>`).join('')+
     segs.map((sg,i)=>`<path d="${path(sg)}" fill="none" stroke="var(--brass)" stroke-width="${i?1.5:4}" stroke-linecap="round" stroke-linejoin="round" opacity="${i?.65:1}"/>`).join('')+`</svg>`;
-  fan.innerHTML=sv+h+handsSvg();
+  fan.innerHTML=sv+h+handsSvg();updateHands();
   for(const k in barEl)delete barEl[k];fan.querySelectorAll('.tbar').forEach(e=>barEl[e.dataset.c]=e);
   setTimeout(renderPreds,0);
   const sl=rail.querySelector('.spool.l'),sr=rail.querySelector('.spool.r');
@@ -1117,24 +1116,55 @@ function buildBars(){
 /* ---------- hands on the home row ----------
    Dotted outlines of two hands resting on the full keyboard: the fingertips on A S D F and J K L ;, the thumbs on the
    space bar, the palms fading out below the keys. Drawn from the laid-out heads, so they follow every size */
+/* which finger types each key, in touch typing: [hand, finger] with 0 the pinky, 3 the index finger, 4 the thumb */
+const FING=(()=>{const m={},put=(h,f,ids)=>ids.split(' ').forEach(id=>m[id]=[h,f]);
+  put('L',0,'Backquote Digit1 KeyQ KeyA KeyZ fn:tab fn:caps fn:shift fn:ctrl');put('L',1,'Digit2 KeyW KeyS KeyX');put('L',2,'Digit3 KeyE KeyD KeyC');
+  put('L',3,'Digit4 Digit5 KeyR KeyT KeyF KeyG KeyV KeyB');put('L',4,'fn:alt fn:cmd fn:win');
+  put('R',3,'Digit6 Digit7 KeyY KeyU KeyH KeyJ KeyN KeyM');put('R',2,'Digit8 KeyI KeyK Comma');put('R',1,'Digit9 KeyO KeyL Period');
+  put('R',0,'Digit0 Minus Equal KeyP BracketLeft BracketRight Backslash Semicolon Quote Slash fn:back fn:enter fn:shift2 fn:ctrl2');put('R',4,'fn:space fn:alt2 fn:cmd2');return m})();
+const fingOf=id=>id==='fn:globe'?(dev==='mac'?['L',0]:['R',0]):FING[id]; /* the globe is bottom left on a Mac, right of AltGr on a PC */
+/* ---------- hands on the home row ----------
+   Two hands drawn as one glowing line each, resting on the full keyboard: fingertips on A S D F and J K L ;, thumbs on the
+   space bar, palms fading out below the keys. When a key is lit, the finger that types it reaches over and its tip sits on
+   that key. Both hands are worked out as a left hand; the right one is drawn mirrored about the middle of F and J */
+function handGeo(){const P=id=>headPos&&headPos[id],A=P('KeyA'),Sk=P('KeyS'),F=P('KeyF'),J=P('KeyJ'),Z=P('KeyZ'),sp=P('fn:space');
+  if(!A||!Sk||!F||!J||!Z||!sp)return null;return {u:Sk.x-A.x,r:Z.y-A.y,yH:A.y,yB:sp.y,sh:A.sh,c:(F.x+J.x)/2}}
+function handPath(G0,homes,tg){const {u,r,yH,yB,sh}=G0,f=n=>n.toFixed(1);
+  const W=[.32,.37,.39,.39].map(k=>k*u),L=[.28,.06,-.04,.12].map(k=>k*r),yV=yB-r*.15,bot=yB+r*2.1,tw=u*.42;
+  const B=homes.map(x=>[x,yV-r*.2]),T=homes.map((x,i)=>tg[i]||[x,yH-sh*.32+L[i]+W[i]]);
+  const side=i=>{const dx=T[i][0]-B[i][0],dy=T[i][1]-B[i][1],l=Math.hypot(dx,dy)||1;return [-dy/l,dx/l]}; /* across the finger, toward the thumb */
+  const pt=(q,p,k)=>f(q[0]+p[0]*k)+' '+f(q[1]+p[1]*k);
+  let d=`M${f(homes[0]-W[0]-u*.3)} ${f(bot)}`;
+  homes.forEach((x,i)=>{const p=side(i),w=W[i];
+    if(!i)d+=`Q${f(x-w-u*.05)} ${f(yB+r*.45)} ${pt(B[i],p,-w)}`;
+    else{d+=`Q${f((B[i-1][0]+W[i-1]+x-w)/2)} ${f(yV+r*.12)} ${pt(B[i],p,-w)}`}
+    d+=`L${pt(T[i],p,-w)}A${f(w)} ${f(w)} 0 0 1 ${pt(T[i],p,w)}L${pt(B[i],p,w)}`});
+  /* the thumb, from the palm under the index finger to the space bar (or the key it is sent to) */
+  const x3=homes[3],Bt=[x3+u*.5,yB+r*.6],Tt=tg[4]||[x3+u*.95,yB-tw*.3],dx=Tt[0]-Bt[0],dy=Tt[1]-Bt[1],l=Math.hypot(dx,dy)||1,p=[-dy/l,dx/l];
+  const a0=pt(Tt,p,-tw);d+=`Q${f((x3+W[3]+Tt[0])/2)} ${f(Math.min(yB-r*.5,Tt[1]-r*.4))} ${a0}A${f(tw)} ${f(tw)} 0 0 1 ${pt(Tt,p,tw)}Q${f(x3+u*.8)} ${f(yB+r*.9)} ${f(x3+u*.35)} ${f(bot)}`;
+  return d}
+/* where each finger is sent: the lit keys, plus a held shift or option on the other hand from the letter */
+function handTargets(){const tg={L:[],R:[]},fan=$('fan');if(!fan||!headPos)return tg;
+  const ids=[...fan.querySelectorAll('.slug.hint')].map(e=>e.closest('.tbar').dataset.c);
+  const lh=(ids.map(fingOf).find(Boolean)||['R'])[0],opp=lh==='L'?'R':'L';
+  if((mods.shift||shift>0)&&!ids.some(i=>/^fn:shift/.test(i)))ids.push(opp==='L'?'fn:shift':'fn:shift2');
+  if((mods.alt||altOn)&&!ids.some(i=>/^fn:alt/.test(i)))ids.push(dev!=='mac'||opp==='R'?'fn:alt2':'fn:alt');
+  ids.forEach(id=>{const fg=fingOf(id),h=headPos[id];if(!fg||!h||tg[fg[0]][fg[1]])return;tg[fg[0]][fg[1]]=[h.x,h.y]});return tg}
 function handsSvg(){
-  if(!fullKb()||S.hands===false||!headPos)return '';
-  const P=id=>headPos[id],A=P('KeyA'),Sk=P('KeyS'),F=P('KeyF'),J=P('KeyJ'),Z=P('KeyZ'),sp=P('fn:space');if(!A||!Sk||!F||!J||!Z||!sp)return '';
-  const u=Sk.x-A.x,r=Z.y-A.y,yH=A.y,yB=sp.y,f=n=>n.toFixed(1);
-  /* the left hand, pinky to index; the right hand is its mirror about the middle of F and J */
-  const xs=['KeyA','KeyS','KeyD','KeyF'].map(id=>P(id).x),W=[.32,.37,.39,.39].map(k=>k*u),L=[.28,.06,-.04,.12].map(k=>k*r);
-  const tip=i=>yH-A.sh*.32+L[i],yV=yB-r*.15,bot=yB+r*2.1,tx=xs[3]+u*.85,tw=u*.42;
-  let d=`M${f(xs[0]-W[0]-u*.3)} ${f(bot)}Q${f(xs[0]-W[0]-u*.05)} ${f(yB+r*.45)} ${f(xs[0]-W[0])} ${f(yB-r*.25)}`;
-  xs.forEach((x,i)=>{const w=W[i],t=tip(i);
-    if(i){const pw=W[i-1],px=xs[i-1];d+=`L${f(px+pw)} ${f(yV-r*.2)}Q${f((px+pw+x-w)/2)} ${f(yV+r*.12)} ${f(x-w)} ${f(yV-r*.2)}`}
-    d+=`L${f(x-w)} ${f(t+w)}A${f(w)} ${f(w)} 0 0 1 ${f(x+w)} ${f(t+w)}`});
-  const xi=xs[3]+W[3]; /* the thumb leaves the palm under the index finger and lies on the space bar */
-  d+=`L${f(xi)} ${f(yV-r*.35)}Q${f(xi+u*.25)} ${f(yB-r*.55)} ${f(tx-tw*.55)} ${f(yB-tw*.85)}A${f(tw)} ${f(tw)} 0 0 1 ${f(tx+tw*.75)} ${f(yB+tw*.25)}Q${f(xs[3]+u*.75)} ${f(yB+r*.9)} ${f(xs[3]+u*.35)} ${f(bot)}`;
-  const c=(F.x+J.x)/2,y0=yB+r*.55,y1=yB+r*1.45; /* the palms fade out under the keys */
+  if(!fullKb()||S.hands===false)return '';const G0=handGeo();if(!G0)return '';
+  const {r,yB}=G0,f=n=>n.toFixed(1),y0=yB+r*.55,y1=yB+r*1.45; /* the palms fade out under the keys */
   return `<svg class="hands" width="1" height="1" aria-hidden="true"><defs><linearGradient id="hfade" gradientUnits="userSpaceOnUse" x1="0" y1="${f(y0)}" x2="0" y2="${f(y1)}"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`+
-    `<mask id="hmask" maskUnits="userSpaceOnUse" x="-3000" y="-3000" width="6000" height="6000"><rect x="-3000" y="-3000" width="6000" height="${f(y0+3000)}" fill="#fff"/><rect x="-3000" y="${f(y0)}" width="6000" height="${f(y1-y0)}" fill="url(#hfade)"/></mask></defs>`+
-    `<g mask="url(#hmask)"><path d="${d}"/><path d="${d}" transform="translate(${f(2*c)} 0) scale(-1 1)"/></g></svg>`;
+    `<mask id="hmask" maskUnits="userSpaceOnUse" x="-3000" y="-3000" width="6000" height="6000"><rect x="-3000" y="-3000" width="6000" height="${f(y0+3000)}" fill="#fff"/><rect x="-3000" y="${f(y0)}" width="6000" height="${f(y1-y0)}" fill="url(#hfade)"/></mask>`+
+    `<filter id="hglow" filterUnits="userSpaceOnUse" x="-3000" y="-3000" width="6000" height="6000"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`+
+    `<g mask="url(#hmask)"><g filter="url(#hglow)"><path class="hl"/><path class="hr"/></g></g></svg>`;
 }
+function updateHands(){const sv=$('fan')&&$('fan').querySelector('svg.hands'),G0=sv&&handGeo();if(!G0)return;
+  const tg=handTargets(),m=x=>2*G0.c-x,mr=q=>q&&[m(q[0]),q[1]];
+  const hl=handPath(G0,['KeyA','KeyS','KeyD','KeyF'].map(id=>headPos[id].x),tg.L);
+  const hr=handPath(G0,['Semicolon','KeyL','KeyK','KeyJ'].map(id=>m(headPos[id].x)),[0,1,2,3,4].map(i=>mr(tg.R[i])));
+  sv.querySelector('.hl').setAttribute('d',hl);const pr=sv.querySelector('.hr');pr.setAttribute('d',hr);pr.setAttribute('transform',`translate(${(2*G0.c).toFixed(1)} 0) scale(-1 1)`)}
+/* the hands follow the lit keys and the held modifiers: watch the heads' classes and redraw on the next frame */
+{let q=0;new MutationObserver(()=>{if(!q)q=requestAnimationFrame(()=>{q=0;updateHands()})}).observe($('fan'),{subtree:true,attributes:true,attributeFilter:['class']})}
 function paintBars(){
   if(!fanW)return;if(fanKey!==headKey()){buildBars();follow.n=0;follow(false);return} /* a page with a different number of rows changes the key set's height: size the rail to it */
   for(const id in barEl){if(id.startsWith('fn:'))continue;const u=headChar(id),b=barEl[id].querySelector('b');b.textContent=u==='\u200b'?'ZW':/^\p{M}/u.test(u)?'◌'+u:u;
@@ -3003,7 +3033,8 @@ function fanHint(rest){
     if(km&&has(P.shift)&&barLayer()!==1){lit('fn:shift');return}
     if(barLayer()===1)lit('fn:shift');return}
   const M=barMap();
-  for(const id in M){const L=M[id].findIndex(u=>u&&rest.startsWith(u));if(L>0){lit(L===1?'fn:shift':'fn:alt');return}}
+  for(const id in M){const L=M[id].findIndex(u=>u&&rest.startsWith(u));if(L>0){const lft=fullKb()&&(FING[id]||[])[0]==='L'; /* the full keyboard: shift and option with the other hand */
+    lit(L===1?(lft?'fn:shift2':'fn:shift'):fullKb()&&(dev!=='mac'||lft)?'fn:alt2':'fn:alt');return}}
   if(barLayer()>0)lit(barLayer()===1?'fn:shift':'fn:alt');
 }
 /* speed up the game: 1×, 1.5×, 2×, 2.5×, 3× and back to 1× */
