@@ -475,15 +475,18 @@ function splat(x,y,great){var now=performance.now();
   if(great)fx.push({kind:"seal",x:x,y:y,seed:Math.random()*1e4,t0:now,life:.5})}
 function say(text,col,size,x,y){var g=G&&W?geo():null;fx=fx.filter(function(f){return f.kind!=="word"});fx.push({kind:"word",text:text,col:col,size:size,x:x||W/2,y:y||(g?g.hitY-g.r*3.2:H/2),t0:performance.now(),life:1.1})}
 
-var kin=$("kin"),composing=false,prev="";
-// some phone keyboards hold a letter as "composing" until the next key; count it as soon as it appears, not when it is committed
+var kin=$("kin"),composing=false,prev="",cut="",cutAt=0;
+// Gboard treats Khmer (no spaces) as one endless "composing" word and re-sends all of it on every key,
+// which stalls Safari for ~200ms per hit. So we take each letter as soon as it shows up and empty the box at once.
 kin.addEventListener("compositionstart",function(){composing=true});
 kin.addEventListener("compositionend",function(){composing=false;flush()});
 kin.addEventListener("input",flush);
-// the box is cleared only now and then: clearing it on every key makes iOS reset the keyboard each time
-// what is new is whatever differs from the last value we saw (typed, composed or swapped by the keyboard)
-function flush(){var v=kin.value,i=0;while(i<prev.length&&i<v.length&&v[i]===prev[i])i++;var n=v.slice(i);prev=v;
-  if(!composing&&v.length>24){kin.value="";prev=""}Array.from(n).forEach(press)}
+function flush(){var v=kin.value,i=0;while(i<prev.length&&i<v.length&&v[i]===prev[i])i++;
+  var a=Array.from(v.slice(i)),ch=a[a.length-1],now=performance.now();prev=v;
+  if(v){kin.value="";prev="";
+    if(v===cut&&now-cutAt<150)return; // the keyboard handing back the letter we just took
+    cut=v.length<4?v:"";cutAt=now}
+  if(ch)press(ch)} // one key gives one letter: if the keyboard re-sends an old word, only its newest letter counts
 // a computer without a Khmer layout: map physical keys through the NiDA layout so the game still works
 kin.addEventListener("keydown",function(e){
   if(desk)flash(e.code);
