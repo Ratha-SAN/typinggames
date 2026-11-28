@@ -291,10 +291,12 @@ function boop(){var a=audio();if(!a||muted)return;var t=a.currentTime,o=a.create
 function fanfare(){[0,4,7,12,16].forEach(function(s,i){setTimeout(function(){pluck(s,.2,1.2)},i*120)})}
 
 // ---------- layout: fit the visible area above the phone keyboard ----------
+var fitH=-1,fitTop=-1;
 function fit(){
   setDesk();
   var vv=window.visualViewport,h=vv?vv.height:innerHeight,top=vv?vv.offsetTop:0;
-  document.documentElement.style.setProperty("--vh",h+"px");document.documentElement.style.setProperty("--vtop",top+"px");
+  if(h!==fitH||top!==fitTop){fitH=h;fitTop=top; // write only real changes: iOS fires these events while typing
+    document.documentElement.style.setProperty("--vh",h+"px");document.documentElement.style.setProperty("--vtop",top+"px")}
   resize();
 }
 if(window.visualViewport){visualViewport.addEventListener("resize",fit);visualViewport.addEventListener("scroll",fit)}
@@ -351,6 +353,20 @@ function ring(x,y,r,seed,w,col){
   for(var i=0;i<=K+1;i++){var a=start+i/K*Math.PI*2,rr=r*(1+(wobble(seed,i%K+5)-.5)*.1);var px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;i?ctx.lineTo(px,py):ctx.moveTo(px,py)}
   ctx.stroke();ctx.restore();
 }
+// Safari is slow at canvas text, so every letter and word is drawn once into a small sprite and then stamped
+var spr={};
+function sprite(key,w,h,paint){var c=spr[key];if(c)return c;c=document.createElement("canvas");c.width=Math.ceil(w*DPR);c.height=Math.ceil(h*DPR);c.w=w;c.h=h;
+  var main=ctx;ctx=c.getContext("2d");ctx.setTransform(DPR,0,0,DPR,0,0);paint(w,h);ctx=main;return spr[key]=c}
+function stamp(c,x,y,sc){var w=c.w*(sc||1),h=c.h*(sc||1);ctx.drawImage(c,x-w/2,y-h/2,w,h)}
+function noteSprite(g,n){var S=g.r*2.4;return sprite("n"+n.seed+n.ch,S,S,function(){blob(S/2+2,S/2+3,g.r,n.seed+1,"rgba(29,26,23,.18)");blob(S/2,S/2,g.r,n.seed,"#1d1a17");glyph(n.ch,S/2,S/2,g.r*1.15,"#f3ecdc")})}
+// a line of text, stamped with its baseline at y like fillText
+// (fit: keep the whole line on screen)
+function words(text,font,col,x,y,fit){var key="w"+font+col+text,c=spr[key];
+  if(!c){ctx.font=font;var tw=Math.ceil(ctx.measureText(text).width)+12,th=Math.ceil(parseFloat(font.split(" ")[1])*2);
+    c=sprite(key,tw,th,function(){ctx.font=font;ctx.fillStyle=col;ctx.textAlign="center";ctx.textBaseline="alphabetic";ctx.fillText(text,tw/2,th*.68)})}
+  if(fit)x=Math.max(c.w/2,Math.min(W-c.w/2,x));ctx.drawImage(c,x-c.w/2,y-c.h*.68,c.w,c.h)}
+// a sprite drawn before the Khmer font arrived would keep the fallback glyph: redraw them all once fonts load
+if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener("loadingdone",function(){spr={}});
 function glyph(ch,x,y,size,col){ctx.fillStyle=col;ctx.font="600 "+Math.round(size)+'px "Noto Serif Khmer",serif';ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(ch,x,y+size*.06)}
 
 // ---------- draw ----------
@@ -375,48 +391,52 @@ function paintBg(g){
 }
 function draw(){
   if(!G||W<1)return;var g=geo(),now=performance.now(),k=W+"x"+H+"x"+DPR+"x"+g.N;
-  if(k!==bgKey){bgKey=k;bg=bg||document.createElement("canvas");bg.width=cv.width;bg.height=cv.height;
+  if(k!==bgKey){bgKey=k;spr={};bg=bg||document.createElement("canvas");bg.width=cv.width;bg.height=cv.height;
     var main=ctx;ctx=bg.getContext("2d");ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);paintBg(g);ctx=main}
   ctx.clearRect(0,0,W,H);ctx.drawImage(bg,0,0,W,H);
   // targets: an ink circle with the lane's letter, pulsing when it is the one to press
   var front=frontNote();
   for(var l=0;l<g.N;l++){
     var tx=laneX(g,l,g.hitY),pulse=front&&front.lane===l&&G.frozen?1+Math.sin(now/180)*.06:1;
-    blob(tx,g.hitY,g.r*1.08*pulse,500+l,"rgba(243,236,220,.92)");
-    ring(tx,g.hitY,g.r*1.08*pulse,700+l,front&&front.lane===l&&G.frozen?4:2.6,front&&front.lane===l&&G.frozen?"#b3262e":"#1d1a17");
-    glyph(G.letters[l],tx,g.hitY,g.r*1.05,front&&front.lane===l&&G.frozen?"rgba(179,38,46,.85)":"rgba(29,26,23,.28)");
+    var on=front&&front.lane===l&&G.frozen,TS=g.r*2.5;
+    stamp(sprite("t"+l+(on?1:0)+G.letters[l],TS,TS,function(){var c=TS/2,R=g.r*1.08;
+      blob(c,c,R,500+l,"rgba(243,236,220,.92)");ring(c,c,R,700+l,on?4:2.6,on?"#b3262e":"#1d1a17");
+      glyph(G.letters[l],c,c,g.r*1.05,on?"rgba(179,38,46,.85)":"rgba(29,26,23,.28)")}),tx,g.hitY,pulse);
   }
   // notes
   for(var i=0;i<G.notes.length;i++){var n=G.notes[i];
     if(n.hit){var pa=(now-n.hitAt)/180;if(pa>=1||!n.hitAt)continue; // a hit note swells and fades out quickly
-      var px=laneX(g,n.lane,g.hitY),pr=g.r*(1+pa*.45);ctx.save();ctx.globalAlpha=1-pa;blob(px,g.hitY,pr,n.seed,"#1d1a17");glyph(n.ch,px,g.hitY,pr*1.15,"#f3ecdc");ctx.restore();continue}
+      var px=laneX(g,n.lane,g.hitY),pr=g.r*(1+pa*.45);ctx.save();ctx.globalAlpha=1-pa;stamp(noteSprite(g,n),px,g.hitY,pr/g.r);ctx.restore();continue}
     var y=noteY(g,n);if(y<-g.r*2||y>H+g.r*2)continue;
     var s=scaleAt(g,y),xx=laneX(g,n.lane,y),rr=g.r*s;
     if(n===front&&G.frozen){y=g.hitY+Math.sin(now/140)*3;xx+=n.shake?Math.sin(now/25)*n.shake:0}
     ctx.save();if(n.miss)ctx.globalAlpha=Math.max(0,1-(G.t-n.time)/0.8);
-    blob(xx+2,y+3,rr,n.seed+1,"rgba(29,26,23,.18)");blob(xx,y,rr,n.seed,"#1d1a17");
-    glyph(n.ch,xx,y,rr*1.15,"#f3ecdc");ctx.restore();
+    stamp(noteSprite(g,n),xx,y,s);ctx.restore();
   }
   // hint over the waiting note
   if(front&&G.frozen&&G.frozenFor>0.9){var hx=laneX(g,front.lane,g.hitY),hy=g.hitY-g.r*2.6;
-    ctx.save();ctx.globalAlpha=Math.min(1,(G.frozenFor-.9)*2);ctx.fillStyle="#1d1a17";ctx.font='600 '+Math.round(g.r*.62)+'px "UI Latin","Noto Serif Khmer",sans-serif';ctx.textAlign="center";
+    ctx.save();ctx.globalAlpha=Math.min(1,(G.frozenFor-.9)*2);var hf='600 '+Math.round(g.r*.62)+'px "UI Latin","Noto Serif Khmer",sans-serif';
     var ht=T(mode==="tap"?"tapIt":"typeIt",{c:front.ch}),kn=desk&&mode==="kb"?keyName(front.ch):"";if(kn)ht+=" · "+kn;
-    var tw=ctx.measureText(ht).width/2+8;ctx.fillText(ht,Math.max(tw,Math.min(W-tw,hx)),hy);
+    words(ht,hf,"#1d1a17",hx,hy,true);
     brushLine(hx,hy+10,hx,g.hitY-g.r*1.35,3,7,.8);brushLine(hx-7,g.hitY-g.r*1.55,hx,g.hitY-g.r*1.3,3,8,.8);brushLine(hx+7,g.hitY-g.r*1.55,hx,g.hitY-g.r*1.3,3,9,.8);ctx.restore()}
   // splats and words
   for(i=fx.length-1;i>=0;i--){var f=fx[i],age=(now-f.t0)/1000;if(age>f.life){fx.splice(i,1);continue}
     ctx.save();ctx.globalAlpha=1-age/f.life;
     if(f.kind==="dot"){blob(f.x+f.vx*age,f.y+f.vy*age+160*age*age,f.r*(1-age/f.life*.4),f.seed,f.col)}
     else if(f.kind==="seal"){ring(f.x,f.y,g.r*(1.3+age*1.2),f.seed,4,"#b3262e")}
-    else{ctx.fillStyle=f.col;ctx.font='700 '+Math.round(f.size)+'px "UI Latin","Noto Serif Khmer",sans-serif';ctx.textAlign="center";ctx.fillText(f.text,f.x,f.y-age*40)}
+    else words(f.text,'700 '+Math.round(f.size)+'px "UI Latin","Noto Serif Khmer",sans-serif',f.col,f.x,f.y-age*40);
     ctx.restore()}
 }
 
 function frontNote(){if(!G)return null;for(var i=0;i<G.notes.length;i++){var n=G.notes[i];if(!n.hit&&!n.miss)return n}return null}
 
 // ---------- loop ----------
+// ?fps=1 shows frames per second and the slowest frame, to check smoothness on a real phone
+var fpsBox=/[?&]fps/.test(location.search)?document.body.appendChild(document.createElement("div")):null,fpsN=0,fpsT=0,fpsWorst=0,fpsLast=0;
+if(fpsBox)fpsBox.style.cssText="position:fixed;left:6px;top:calc(60px + var(--sat));z-index:9;font:12px monospace;background:#fff8;padding:2px 5px;pointer-events:none";
+function fpsTick(ts){if(fpsLast)fpsWorst=Math.max(fpsWorst,ts-fpsLast);fpsLast=ts;fpsN++;if(ts-fpsT>500){fpsBox.textContent=Math.round(fpsN*1000/(ts-fpsT))+" fps · worst "+Math.round(fpsWorst)+" ms";fpsN=0;fpsT=ts;fpsWorst=0}}
 function loop(ts){
-  raf=requestAnimationFrame(loop);var dt=Math.min(.05,(ts-(lastT||ts))/1000);lastT=ts;cues();
+  raf=requestAnimationFrame(loop);if(fpsBox)fpsTick(ts);var dt=Math.min(.05,(ts-(lastT||ts))/1000);lastT=ts;cues();
   if(!G||G.paused||G.over){draw();return}
   var front=frontNote();
   if(G.wait&&front&&front.time<=G.t){G.frozen=true;G.t=front.time;G.frozenFor+=dt}
@@ -451,12 +471,15 @@ function splat(x,y,great){var now=performance.now();
   if(great)fx.push({kind:"seal",x:x,y:y,seed:Math.random()*1e4,t0:now,life:.5})}
 function say(text,col,size,x,y){var g=G&&W?geo():null;fx=fx.filter(function(f){return f.kind!=="word"});fx.push({kind:"word",text:text,col:col,size:size,x:x||W/2,y:y||(g?g.hitY-g.r*3.2:H/2),t0:performance.now(),life:1.1})}
 
-var kin=$("kin"),composing=false,seen=0;
+var kin=$("kin"),composing=false,prev="";
 // some phone keyboards hold a letter as "composing" until the next key; count it as soon as it appears, not when it is committed
-kin.addEventListener("compositionstart",function(){composing=true;seen=0});
+kin.addEventListener("compositionstart",function(){composing=true});
 kin.addEventListener("compositionend",function(){composing=false;flush()});
 kin.addEventListener("input",flush);
-function flush(){var a=Array.from(kin.value),n=a.slice(seen);if(composing)seen=a.length;else{kin.value="";seen=0}n.forEach(press)}
+// the box is cleared only now and then: clearing it on every key makes iOS reset the keyboard each time
+// what is new is whatever differs from the last value we saw (typed, composed or swapped by the keyboard)
+function flush(){var v=kin.value,i=0;while(i<prev.length&&i<v.length&&v[i]===prev[i])i++;var n=v.slice(i);prev=v;
+  if(!composing&&v.length>24){kin.value="";prev=""}Array.from(n).forEach(press)}
 // a computer without a Khmer layout: map physical keys through the NiDA layout so the game still works
 kin.addEventListener("keydown",function(e){
   if(desk)flash(e.code);
@@ -533,7 +556,7 @@ function start(i){
   notes.forEach(function(n){n.time=lead+n.beat*spb});
   G={i:i,letters:letters,notes:notes,spb:spb,lead:lead,t:0,travel:Math.max(2.2,3.4-i*.08),wait:waitOn,frozen:false,frozenFor:0,
      paused:false,over:false,ending:false,misses:0,firstTry:0};
-  fx=[];document.body.classList.add("playing");$("done").classList.remove("on");$("tapType").classList.remove("on");
+  fx=[];spr={};document.body.classList.add("playing");$("done").classList.remove("on");$("tapType").classList.remove("on");
   $("lvName").textContent=letters.join(" ");$("progInk").setAttribute("stroke-dasharray","0 200");$("progInk").setAttribute("visibility","hidden");
   if(mode==="kb")focusKb();else kin.blur();
   requestAnimationFrame(function(){fit();say(T("ready"),"#1d1a17",30,W/2,H*.42)});
