@@ -304,15 +304,18 @@ if(mq&&mq.addEventListener)mq.addEventListener("change",fit);
 function setDesk(){var d=!!(mq&&mq.matches)&&innerWidth>=760;if(d===desk)return;desk=d;document.body.classList.toggle("desk",d);cueKey="";applyLang()}
 
 // ---------- game state ----------
-var cv=$("cv"),ctx=cv.getContext("2d"),W=0,H=0,DPR=1,grain=null;
+var cv=$("cv"),ctx=cv.getContext("2d"),W=0,H=0,DPR=1,grain=null,bg=null,bgKey="";
 var G=null; // {song, letters, notes, t, secPerBeat, travel, wait, tap, over, ...}
 var mode=store("kidsMode")==="tap"?"tap":"kb",waitOn=store("kidsWait")!=="off";
 var fx=[]; // ink splats and words
 var lastT=0,raf=0;
 
 function resize(){
-  DPR=Math.min(3,window.devicePixelRatio||1);var r=cv.getBoundingClientRect();W=r.width;H=r.height;
-  if(W<1||H<1)return;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);
+  // 2x is sharp enough for soft ink, and a 3x phone canvas costs more than twice the pixels every frame
+  DPR=Math.min(2,window.devicePixelRatio||1);var r=cv.getBoundingClientRect();W=r.width;H=r.height;
+  if(W<1||H<1)return;var cw=Math.round(W*DPR),ch=Math.round(H*DPR);
+  if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch} // resizing a canvas reallocates it: only when the size really changed
+  ctx.setTransform(DPR,0,0,DPR,0,0);
   if(!grain){grain=document.createElement("canvas");grain.width=grain.height=128;var g=grain.getContext("2d"),id=g.createImageData(128,128);
     for(var i=0;i<id.data.length;i+=4){var v=Math.random();id.data[i]=60;id.data[i+1]=50;id.data[i+2]=35;id.data[i+3]=v<.5?0:Math.floor(v*22)}g.putImageData(id,0,0)}
   if(G&&!raf)draw();
@@ -351,9 +354,8 @@ function ring(x,y,r,seed,w,col){
 function glyph(ch,x,y,size,col){ctx.fillStyle=col;ctx.font="600 "+Math.round(size)+'px "Noto Serif Khmer",serif';ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(ch,x,y+size*.06)}
 
 // ---------- draw ----------
-function draw(){
-  if(!G||W<1)return;var g=geo(),now=performance.now();
-  ctx.clearRect(0,0,W,H);
+// the still parts (hills, lane washes, lane edges, brush line, paper grain) are painted once into a cached canvas
+function paintBg(g){
   // ink-wash hills at the top, faded
   ctx.save();ctx.globalAlpha=.10;ctx.fillStyle="#1d1a17";ctx.beginPath();ctx.moveTo(0,H*.22);
   for(var x=0;x<=W;x+=W/12)ctx.lineTo(x,H*.16+Math.sin(x*.012+1)*H*.05+Math.sin(x*.031)*H*.02);
@@ -369,16 +371,26 @@ function draw(){
   for(l=0;l<=g.N;l++){var x0=laneX(g,l-.5,0),x1=laneX(g,l-.5,g.hitY+g.r*1.6);brushLine(x0,0,x1,g.hitY+g.r*1.6,l===0||l===g.N?2.4:1.3,l+1,.55)}
   // the hit line: one confident brush stroke
   brushLine(laneX(g,-.75,g.hitY)-6,g.hitY+2,laneX(g,g.N-.25,g.hitY)+6,g.hitY-2,7,99,.9);
+  if(grain){ctx.save();ctx.fillStyle=ctx.createPattern(grain,"repeat");ctx.fillRect(0,0,W,H);ctx.restore()}
+}
+function draw(){
+  if(!G||W<1)return;var g=geo(),now=performance.now(),k=W+"x"+H+"x"+DPR+"x"+g.N;
+  if(k!==bgKey){bgKey=k;bg=bg||document.createElement("canvas");bg.width=cv.width;bg.height=cv.height;
+    var main=ctx;ctx=bg.getContext("2d");ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);paintBg(g);ctx=main}
+  ctx.clearRect(0,0,W,H);ctx.drawImage(bg,0,0,W,H);
   // targets: an ink circle with the lane's letter, pulsing when it is the one to press
   var front=frontNote();
-  for(l=0;l<g.N;l++){
+  for(var l=0;l<g.N;l++){
     var tx=laneX(g,l,g.hitY),pulse=front&&front.lane===l&&G.frozen?1+Math.sin(now/180)*.06:1;
     blob(tx,g.hitY,g.r*1.08*pulse,500+l,"rgba(243,236,220,.92)");
     ring(tx,g.hitY,g.r*1.08*pulse,700+l,front&&front.lane===l&&G.frozen?4:2.6,front&&front.lane===l&&G.frozen?"#b3262e":"#1d1a17");
     glyph(G.letters[l],tx,g.hitY,g.r*1.05,front&&front.lane===l&&G.frozen?"rgba(179,38,46,.85)":"rgba(29,26,23,.28)");
   }
   // notes
-  for(var i=0;i<G.notes.length;i++){var n=G.notes[i];if(n.hit)continue;var y=noteY(g,n);if(y<-g.r*2||y>H+g.r*2)continue;
+  for(var i=0;i<G.notes.length;i++){var n=G.notes[i];
+    if(n.hit){var pa=(now-n.hitAt)/180;if(pa>=1||!n.hitAt)continue; // a hit note swells and fades out quickly
+      var px=laneX(g,n.lane,g.hitY),pr=g.r*(1+pa*.45);ctx.save();ctx.globalAlpha=1-pa;blob(px,g.hitY,pr,n.seed,"#1d1a17");glyph(n.ch,px,g.hitY,pr*1.15,"#f3ecdc");ctx.restore();continue}
+    var y=noteY(g,n);if(y<-g.r*2||y>H+g.r*2)continue;
     var s=scaleAt(g,y),xx=laneX(g,n.lane,y),rr=g.r*s;
     if(n===front&&G.frozen){y=g.hitY+Math.sin(now/140)*3;xx+=n.shake?Math.sin(now/25)*n.shake:0}
     ctx.save();if(n.miss)ctx.globalAlpha=Math.max(0,1-(G.t-n.time)/0.8);
@@ -398,8 +410,6 @@ function draw(){
     else if(f.kind==="seal"){ring(f.x,f.y,g.r*(1.3+age*1.2),f.seed,4,"#b3262e")}
     else{ctx.fillStyle=f.col;ctx.font='700 '+Math.round(f.size)+'px "UI Latin","Noto Serif Khmer",sans-serif';ctx.textAlign="center";ctx.fillText(f.text,f.x,f.y-age*40)}
     ctx.restore()}
-  // the rice paper grain over everything
-  if(grain){ctx.save();ctx.fillStyle=ctx.createPattern(grain,"repeat");ctx.fillRect(0,0,W,H);ctx.restore()}
 }
 
 function frontNote(){if(!G)return null;for(var i=0;i<G.notes.length;i++){var n=G.notes[i];if(!n.hit&&!n.miss)return n}return null}
@@ -415,7 +425,7 @@ function loop(ts){
   if(!G.wait)G.notes.forEach(function(n){if(!n.hit&&!n.miss&&G.t-n.time>.42){n.miss=true;G.misses++}});
   if(!frontNote()&&!G.ending){G.ending=true;setTimeout(finish,900)}
   G.notes.forEach(function(n){if(n.shake)n.shake=Math.max(0,n.shake-dt*30)});
-  var done=G.notes.filter(function(n){return n.hit||n.miss}).length;var pi=$("progInk");pi.setAttribute("stroke-dasharray",(100*done/G.notes.length)+" 200");pi.setAttribute("visibility",done?"visible":"hidden");
+  var done=G.notes.filter(function(n){return n.hit||n.miss}).length;if(done===G.shown)return draw();G.shown=done;var pi=$("progInk");pi.setAttribute("stroke-dasharray",(100*done/G.notes.length)+" 200");pi.setAttribute("visibility",done?"visible":"hidden");
   draw();
 }
 
@@ -429,7 +439,7 @@ function press(ch){
   var front=frontNote(),win=G.wait?G.travel:.42; // waiting: the right letter counts as soon as its note is on screen
   if(G.wait&&best!==front)best=null;
   if(best&&bd<=win){
-    best.hit=true;var first=best.wrong===0,great=G.wait?first:bd<.16;if(first)G.firstTry++;
+    best.hit=true;best.hitAt=performance.now();var first=best.wrong===0,great=G.wait?first:bd<.16;if(first)G.firstTry++;
     pluck(SCALE[best.lane%SCALE.length]+(best.lane>=4?12:0),.24,1);
     var x=laneX(g,best.lane,g.hitY);splat(x,g.hitY,great);say(T(great?"great":"good"),great?"#b3262e":"#1d1a17",great?26:22,x,g.hitY-g.r*1.8);
   }else{
