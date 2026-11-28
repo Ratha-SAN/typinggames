@@ -107,12 +107,19 @@ body.desk.kbmode #vkb{display:block}
 /* phone "game keyboard": the same NiDA keys as plain buttons, so typing never goes through iOS text editing */
 body.vkmode:not(.desk) #vkb{display:block;padding:2px 3px calc(6px + var(--sab))}
 body.vkmode:not(.desk) .vbar{display:none}
-body.vkmode:not(.desk) .vrow{gap:3px;margin-top:4px}
-body.vkmode:not(.desk) .k{height:clamp(38px,6.4vh,48px)}
+body.vkmode:not(.desk) .vrow{gap:5px;margin-top:6px}
+body.vkmode:not(.desk) .k{height:clamp(36px,5.4vh,44px)}
 body.vkmode:not(.desk) .k::before{border-width:1.6px;border-radius:7px 9px 6px 10px/9px 6px 10px 7px}
-body.vkmode:not(.desk) .k b{font-size:clamp(.95rem,4.6vw,1.2rem)}
-body.vkmode:not(.desk) .k i{font-size:.55rem;top:2px;left:3px}
-body.vkmode:not(.desk) .k.mod b{font-size:.9rem}
+body.vkmode:not(.desk) .k b,body.vkmode:not(.desk) .k u{position:relative;font-weight:600;font-size:clamp(1rem,5vw,1.3rem);text-decoration:none}
+body.vkmode:not(.desk) .k u{display:none}
+body.vkmode:not(.desk) #vkb.sh .k:not(.mod) b{display:none}
+body.vkmode:not(.desk) #vkb.sh .k u{display:block}
+body.vkmode:not(.desk) .k.mod b{font-family:"Noto Serif Khmer",var(--font);font-size:.85rem}
+body.vkmode:not(.desk) .k[data-c=ShiftLeft] b,body.vkmode:not(.desk) .k[data-c=Backspace] b{font-size:1.3rem}
+/* the bubble over a pressed key, as on a phone keyboard */
+#kpop{position:fixed;z-index:5;display:none;min-width:44px;padding:6px 8px 10px;text-align:center;font:600 2rem/1.3 "Noto Serif Khmer",serif;color:var(--ink);pointer-events:none;transform:translateX(-50%)}
+#kpop::before{content:"";position:absolute;inset:0;border:2.4px solid var(--ink);border-radius:12px 15px 11px 16px/14px 11px 16px 12px;background:var(--paper);z-index:-1}
+#kpop.on{display:block}
 body.desk #modeVk{display:none}
 .vbar{display:flex;gap:6px;justify-content:flex-end}
 .vbar .chip{font-size:.8rem;padding:5px 13px}
@@ -198,7 +205,7 @@ body.desk #modeVk{display:none}
     <div class="row"><button class="brush" type="button" id="againBtn"><span data-t="again"></span></button><button class="brush solid" type="button" id="nextBtn"><span data-t="next"></span></button></div>
     <button class="brush chip" type="button" id="homeBtn"><span data-t="home"></span></button></div>
   </div>
-  <div id="vkb" aria-label="Keyboard"><div class="vbar"><button class="brush chip" type="button" id="platWin" aria-pressed="false"><span>Windows</span></button><button class="brush chip" type="button" id="platMac" aria-pressed="false"><span>Mac</span></button></div><div id="vkeys"></div></div>
+  <div id="vkb" aria-label="Keyboard"><div class="vbar"><button class="brush chip" type="button" id="platWin" aria-pressed="false"><span>Windows</span></button><button class="brush chip" type="button" id="platMac" aria-pressed="false"><span>Mac</span></button></div><div id="vkeys"></div><div id="kpop"></div></div>
  </section>
 </div>
 
@@ -471,9 +478,9 @@ function loop(ts){
 }
 
 // ---------- input ----------
-// a hit needs the falling note to cover at least 70% of its target circle: for two equal circles that is a
-// centre distance of 0.476 r or less; turned into seconds at the note's falling speed
-function hitWin(){var g=geo();return .476*g.r*G.travel/(g.hitY+g.r*2)}
+// a hit counts once the falling note touches its circle (centre distance up to 2 r, before or after the line),
+// turned into seconds at the note's falling speed; "great" is the middle third of that
+function hitWin(){var g=geo();return 2*g.r*G.travel/(g.hitY+g.r*2)}
 function press(ch){
   if(!G||G.over||G.paused)return;
   if(/^[\x20-\x7e]$/.test(ch)){if(ch!==" ")say(T("latin"),"#b3262e",22);return}
@@ -487,7 +494,7 @@ function press(ch){
     // the note bursts where it is now (an early hit no longer jumps down to the line first)
     var hy=G.frozen&&best===front?g.hitY:Math.max(-g.r,Math.min(H,noteY(g,best))),hs=scaleAt(g,hy);
     best.hit=true;best.hitAt=performance.now();best.hx=laneX(g,best.lane,hy);best.hy=hy;best.hs=hs;
-    var first=best.wrong===0,great=G.wait?first:bd<win*.5;if(first)G.firstTry++;
+    var first=best.wrong===0,great=G.wait?first:bd<win/3;if(first)G.firstTry++;
     pluck(SCALE[best.lane%SCALE.length]+(best.lane>=4?12:0),.24,1);
     var x=best.hx;splat(x,hy,great);say(T(great?"great":"good"),great?"#b3262e":"#1d1a17",great?26:22,x,hy-g.r*1.8);
   }else{
@@ -554,17 +561,24 @@ function esc(c){return c.replace(/&/g,"&amp;").replace(/</g,"&lt;")}
 // which key and layer types a letter: [code, 0 base / 1 Shift]
 function keyOf(ch){var m=keyMap[plat];if(!m){m=keyMap[plat]={};var L=window.NIDA&&NIDA[plat]||{};for(var c in L)for(var y=0;y<2;y++)if(L[c][y]&&!(L[c][y] in m))m[L[c][y]]=[c,y]}return m[ch]||null}
 function keyName(ch){var m=keyOf(ch);return m?(m[1]?"Shift + ":"")+m[0].replace(/^Key/,""):""}
-// a phone gets the NiDA rows as Gboard shows them: no Tab/Caps/Enter or modifier row
+// a phone gets the Khmer keyboard as the iPhone shows it (Gboard, NiDA): 12 equal keys a row, ⇧ and ⌫ on the
+// bottom letter row, then 123 · ⚙ · ☺ · space · done (those last ones only fill the shape, they do nothing)
 var PROWS=["Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal",
  "KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft BracketRight",
  "KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon Quote Backslash",
- "ShiftLeft:1.5 KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash Backspace:1.5"];
+ "ShiftLeft KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash Backspace",
+ "Num:1.35 Gear:1.35 Emoji:1.35 Space:4.6 Done:2.9"];
+var PMODS={ShiftLeft:"⇧",Backspace:"⌫",Num:"123",Gear:"⚙︎",Emoji:"☺︎",Space:"ដកឃ្លា",Done:"រួចរាល់"};
+var PHONE=null; // NiDA as the iPhone keyboard has it: the same letters, a "?" on Shift+/ and ៎ on Shift+=
+function lay(){if(desk)return window.NIDA&&NIDA[plat]||{};if(!PHONE){PHONE={};var w=window.NIDA&&NIDA.windows||{};for(var c in w)PHONE[c]=w[c].slice();
+  if(PHONE.Slash)PHONE.Slash[1]="?";if(PHONE.Equal)PHONE.Equal[1]="៎"}return PHONE}
 function renderKb(){
-  var L=window.NIDA&&NIDA[plat]||{};
+  var L=lay();
   vkeys.innerHTML=(desk?ROWS.concat(LOW[plat]):PROWS).map(function(r){return '<div class="vrow">'+r.split(" ").map(function(s){
     var p=s.split(":"),c=p[0],k=L[c],st=' style="flex:'+(p[1]||1)+' 1 0"';
-    if(!k)return '<button type="button" tabindex="-1" class="k mod" data-c="'+c+'"'+st+'><b>'+(MODS[plat][c]||"")+'</b></button>';
-    return '<button type="button" tabindex="-1" class="k" data-c="'+c+'"'+st+'><s class="w"></s><i>'+esc(kfmt(k[1]))+'</i><b>'+esc(kfmt(k[0]))+'</b></button>'}).join("")+'</div>'}).join("");
+    if(!k)return '<button type="button" tabindex="-1" class="k mod" data-c="'+c+'"'+st+'><b>'+((desk?MODS[plat]:PMODS)[c]||"")+'</b></button>';
+    // computer: Shift glyph small in the corner; phone: the Shift glyph replaces the base one while ⇧ is on
+    return '<button type="button" tabindex="-1" class="k" data-c="'+c+'"'+st+'><s class="w"></s>'+(desk?'<i>'+esc(kfmt(k[1]))+'</i>':'')+'<b>'+esc(kfmt(k[0]))+'</b>'+(desk?'':'<u>'+esc(kfmt(k[1]))+'</u>')+'</button>'}).join("")+'</div>'}).join("");
   $("platWin").setAttribute("aria-pressed",plat==="windows");$("platMac").setAttribute("aria-pressed",plat==="mac");cueKey="";setLatch(false);cues();
 }
 function kels(c){return vkeys.querySelectorAll('[data-c="'+c+'"]')}
@@ -586,11 +600,15 @@ function cues(){
 $("vkb").addEventListener("mousedown",function(e){e.preventDefault();vkey(e.target)});
 $("vkb").addEventListener("touchstart",function(e){e.preventDefault();for(var i=0;i<e.changedTouches.length;i++)vkey(e.changedTouches[i].target)},{passive:false});
 function vkey(t){
-  var el=t&&t.closest&&t.closest(".k");if(!el)return;var c=el.getAttribute("data-c"),k=window.NIDA&&NIDA[plat][c];
+  var el=t&&t.closest&&t.closest(".k");if(!el)return;var c=el.getAttribute("data-c"),k=lay()[c];
   audio();flash(c);if(G&&!G.over&&document.activeElement!==kin)focusKb();
   if(c==="ShiftLeft"||c==="ShiftRight"){setLatch(!latch);return}
-  if(!k)return;var ch=k[latch?1:0];setLatch(false);if(ch&&/[\u1780-\u17ff]/.test(ch))press(ch);
+  if(!k)return;var ch=k[latch?1:0];if(!desk)pop(el,kfmt(ch));setLatch(false);if(ch&&/[\u1780-\u17ff]/.test(ch))press(ch);
 }
+var popT=0;
+function pop(el,txt){var p=$("kpop"),r=el.getBoundingClientRect();if(!txt)return;p.textContent=txt;p.classList.add("on");
+  p.style.left=Math.max(30,Math.min(innerWidth-30,r.left+r.width/2))+"px";p.style.top=(r.top-p.offsetHeight-4)+"px";
+  clearTimeout(popT);popT=setTimeout(function(){p.classList.remove("on")},140)}
 function setPlat(p){plat=p;store("kidsPlat",p);renderKb()}
 $("platWin").onclick=function(){setPlat("windows")};$("platMac").onclick=function(){setPlat("mac")};
 var kbReady=true;renderKb();
