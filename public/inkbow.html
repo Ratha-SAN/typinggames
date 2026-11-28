@@ -155,6 +155,7 @@ textarea.txt::selection{background:rgba(240,162,58,.45);color:transparent}
 .fixedpaper .fan{left:var(--cx,var(--rx,50%))} /* with a fixed page the keys and typebars stay put; only the guide travels */
 .fan{position:absolute;left:var(--rx,50%);top:var(--py,-14px);width:0;height:0;z-index:3;pointer-events:none}
 .fan svg{position:absolute;overflow:visible}
+.fan svg.hands{z-index:5;pointer-events:none}.fan svg.hands path{fill:none;stroke:#2ee6ff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:d .14s ease-out} /* glowing cyan outlines; a finger glides to its key */
 .fan{transform:scale(var(--fk,1));transform-origin:0 0}
 .tbar{position:absolute;left:0;top:0;width:0;height:0}
 .arm{position:absolute;top:0;transform-style:preserve-3d;transform-origin:50% var(--pv)}
@@ -1019,7 +1020,7 @@ function buildBars(){
     TMAX=(touch?68:62)*Math.PI/180,
     lnd=(touch&&innerWidth>innerHeight),DY=Math.round(fs*(lnd?1.45:1.9))+(S.pred?(lnd?16:30):(lnd?4:14)); /* clear space under the paper for the floating words, and a gap even without them; */ /* the key set sits this far below the print line, in its own area under the paper's edge; the bars reach up to the line */
   const half=touch?Math.min(W/2-.5,460):W/2-6; /* half the width the key set may fill; a phone layout on a wide window stops at 920px */
-  const w0=Math.round(Math.max((letterW()||fs*.6)*1.3,fs*.72)+3),h0=Math.round(fs*1.15+4);
+  const w0=fullKb()?Math.round(fs*1.15+4):Math.round(Math.max((letterW()||fs*.6)*1.3,fs*.72)+3) /* the full keyboard has square keys, whatever the page font (or whether it has loaded yet) */,h0=Math.round(fs*1.15+4);
   const rows=headRows().concat([fnItems()]);
   const arc=(A,B,T=TMAX)=>{const smp=[],N=300;let len=0;for(let k=0;k<=N;k++){const t=-T+2*T*k/N,q=[A*Math.sin(t),B*Math.cos(t)];if(k)len+=Math.hypot(q[0]-smp[k-1][0],q[1]-smp[k-1][1]);q.push(len);smp.push(q)}return {smp,len}};
   /* on a phone the heads grow toward a comfortable thumb size, as far as the width and about half of the screen's height
@@ -1088,7 +1089,7 @@ function buildBars(){
   if(touch&&lay.ext>0){let sx=half/lay.ext;
     if(lnd)sx=Math.min(300/lay.ext,sx,Math.max(1,1.55*sh/Math.max(1,lay.out[0].wd))); /* on a wide, short screen keep the heads from stretching into flat slabs: they stay close to key-shaped and the set sits in the middle */lay.out.forEach(o=>{o.x*=sx;o.wd*=sx})}
   headPos={};lay.out.forEach(o=>headPos[o.id]={x:o.x,y:o.y,sh,wd:o.wd});
-  const {out,dB,b0}=lay;fanB=lay.maxY;fanSh=sh*.6;fanLnd=lnd;
+  const {out,dB,b0}=lay;fanB=lay.maxY+(fullKb()&&S.hands!==false?(sh+RG)*1.2:0); /* room under the keys for the palms */fanSh=sh*.6;fanLnd=lnd;
   /* the heads are drawn a little bigger than the slots they are laid out in, so the clear margin between keys shrinks while the keys themselves stay as large as before */
   const IH=touch?4:2,IW=touch?2.5:1.5;
   let h='';const segs=[],rests=[];
@@ -1105,13 +1106,77 @@ function buildBars(){
   const path=pts=>'M'+pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L');
   const sv=`<svg width="1" height="1">`+rests.map(r=>`<path d="${path(r)}" fill="none" stroke="#0b0a09" stroke-width="${(sh*1.12).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>`).join('')+
     segs.map((sg,i)=>`<path d="${path(sg)}" fill="none" stroke="var(--brass)" stroke-width="${i?1.5:4}" stroke-linecap="round" stroke-linejoin="round" opacity="${i?.65:1}"/>`).join('')+`</svg>`;
-  fan.innerHTML=sv+h;
+  fan.innerHTML=sv+h+handsSvg();updateHands();
   for(const k in barEl)delete barEl[k];fan.querySelectorAll('.tbar').forEach(e=>barEl[e.dataset.c]=e);
   setTimeout(renderPreds,0);
   const sl=rail.querySelector('.spool.l'),sr=rail.querySelector('.spool.r');
   [[sl,-1],[sr,1]].forEach(([e,d2])=>{if(e){e.style.setProperty('--sp',(d2*(W/2-22))+'px');e.style.setProperty('--spt',(py+24)+'px')}});
   paintBars();
 }
+/* ---------- hands on the home row ----------
+   Dotted outlines of two hands resting on the full keyboard: the fingertips on A S D F and J K L ;, the thumbs on the
+   space bar, the palms fading out below the keys. Drawn from the laid-out heads, so they follow every size */
+/* which finger types each key, in touch typing: [hand, finger] with 0 the pinky, 3 the index finger, 4 the thumb */
+const FING=(()=>{const m={},put=(h,f,ids)=>ids.split(' ').forEach(id=>m[id]=[h,f]);
+  put('L',0,'Backquote Digit1 KeyQ KeyA KeyZ fn:tab fn:caps fn:shift fn:ctrl');put('L',1,'Digit2 KeyW KeyS KeyX');put('L',2,'Digit3 KeyE KeyD KeyC');
+  put('L',3,'Digit4 Digit5 KeyR KeyT KeyF KeyG KeyV KeyB');put('L',4,'fn:alt fn:cmd fn:win');
+  put('R',3,'Digit6 Digit7 KeyY KeyU KeyH KeyJ KeyN KeyM');put('R',2,'Digit8 KeyI KeyK Comma');put('R',1,'Digit9 KeyO KeyL Period');
+  put('R',0,'Digit0 Minus Equal KeyP BracketLeft BracketRight Backslash Semicolon Quote Slash fn:back fn:enter fn:shift2 fn:ctrl2');put('R',4,'fn:space fn:alt2 fn:cmd2');return m})();
+const fingOf=id=>id==='fn:globe'?(dev==='mac'?['L',0]:['R',0]):FING[id]; /* the globe is bottom left on a Mac, right of AltGr on a PC */
+/* ---------- hands on the home row ----------
+   Two hands drawn as one glowing line each, resting on the full keyboard: fingertips on A S D F and J K L ;, thumbs on the
+   space bar, palms fading out below the keys. When a key is lit, the finger that types it reaches over and its tip sits on
+   that key. Both hands are worked out as a left hand; the right one is drawn mirrored about the middle of F and J */
+function handGeo(){const P=id=>headPos&&headPos[id],A=P('KeyA'),Sk=P('KeyS'),F=P('KeyF'),J=P('KeyJ'),Z=P('KeyZ'),sp=P('fn:space');
+  if(!A||!Sk||!F||!J||!Z||!sp)return null;return {u:Sk.x-A.x,r:Z.y-A.y,yH:A.y,yB:sp.y,sh:A.sh,c:(F.x+J.x)/2}}
+function handPath(G0,homes,tg){const {u,r,yH,yB,sh}=G0,f=n=>n.toFixed(1);
+  const W=[.32,.37,.39,.39].map(k=>k*u),L=[.28,.06,-.04,.12].map(k=>k*r),tw=u*.42;
+  const cl=(v,a,b)=>a>b?(a+b)/2:Math.min(b,Math.max(a,v));
+  /* a fingertip lands on the part of its key nearest where it rests, not the middle: the near end of a wide shift or return */
+  const onKey=(R,k,w)=>[cl(R[0],k[0]-k[2]/2+w*.9,k[0]+k[2]/2-w*.9),cl(R[1],k[1]-k[3]/2+w,k[1]+k[3]/2-w*.6)];
+  let rest=homes.map((x,i)=>[x,yH-sh*.32+L[i]+W[i]]),T0=homes.map((x,i)=>tg[i]&&onKey(rest[i],tg[i],W[i]));
+  /* a long reach brings the whole hand along a little, as a typist's hand does, instead of one finger stretching on its own */
+  let ox=0,oy=0;T0.forEach((t,i)=>{if(!t)return;const dx=t[0]-rest[i][0],dy=t[1]-rest[i][1],
+    cx=Math.sign(dx)*Math.max(0,Math.abs(dx)-u*.75)*.8,cy=dy<-r*1.2?(dy+r*1.2)*.7:dy>r*.9?(dy-r*.9)*.7:0;
+    if(Math.abs(cx)>Math.abs(ox))ox=cx;if(Math.abs(cy)>Math.abs(oy))oy=cy});
+  const Tr0=[homes[3]+u*.95,yB-tw*.3],Tt0=tg[4]&&onKey(Tr0,tg[4],tw); /* the thumb pulls the hand too: AltGr or option is a long way from the space bar */
+  if(Tt0){const dx=Tt0[0]-Tr0[0],cx=Math.sign(dx)*Math.max(0,Math.abs(dx)-u*1.3)*.5;if(Math.abs(cx)>Math.abs(ox))ox=cx}
+  homes=homes.map(x=>x+ox);rest=rest.map(q=>[q[0]+ox,q[1]+oy]);
+  const yV=yB-r*.15+oy,bot=yB+r*2.1;
+  const B=homes.map(x=>[x,yV-r*.2]),T=homes.map((x,i)=>T0[i]||rest[i]);
+  const side=i=>{const dx=T[i][0]-B[i][0],dy=T[i][1]-B[i][1],l=Math.hypot(dx,dy)||1;return [-dy/l,dx/l]}; /* across the finger, toward the thumb */
+  const pt=(q,p,k)=>f(q[0]+p[0]*k)+' '+f(q[1]+p[1]*k);
+  let d=`M${f(homes[0]-W[0]-u*.3)} ${f(bot)}`;
+  homes.forEach((x,i)=>{const p=side(i),w=W[i];
+    if(!i)d+=`Q${f(x-w-u*.05)} ${f(yB+r*.45)} ${pt(B[i],p,-w)}`;
+    else{d+=`Q${f((B[i-1][0]+W[i-1]+x-w)/2)} ${f(yV+r*.12)} ${pt(B[i],p,-w)}`}
+    d+=`L${pt(T[i],p,-w)}A${f(w)} ${f(w)} 0 0 1 ${pt(T[i],p,w)}L${pt(B[i],p,w)}`});
+  /* the thumb, from the palm under the index finger to the space bar (or the key it is sent to) */
+  const x3=homes[3],Bt=[x3+u*.5,yB+r*.6+oy*.5],Tt=Tt0||[x3+u*.95,yB-tw*.3],dx=Tt[0]-Bt[0],dy=Tt[1]-Bt[1],l=Math.hypot(dx,dy)||1,p=[-dy/l,dx/l];
+  const a0=pt(Tt,p,-tw);d+=`Q${f((x3+W[3]+Tt[0])/2)} ${f(Math.min(yB-r*.5,Tt[1]-r*.4))} ${a0}A${f(tw)} ${f(tw)} 0 0 1 ${pt(Tt,p,tw)}Q${f(x3+u*.8)} ${f(yB+r*.9)} ${f(x3+u*.35)} ${f(bot)}`;
+  return d}
+/* where each finger is sent: the lit keys, plus a held shift or option on the other hand from the letter */
+function handTargets(){const tg={L:[],R:[]},fan=$('fan');if(!fan||!headPos)return tg;
+  const ids=[...fan.querySelectorAll('.slug.hint')].map(e=>e.closest('.tbar').dataset.c);
+  const lh=(ids.map(fingOf).find(Boolean)||['R'])[0],opp=lh==='L'?'R':'L';
+  if((mods.shift||shift>0)&&!ids.some(i=>/^fn:shift/.test(i)))ids.push(opp==='L'?'fn:shift':'fn:shift2');
+  if((mods.alt||altOn)&&!ids.some(i=>/^fn:alt/.test(i)))ids.push(dev!=='mac'||opp==='R'?'fn:alt2':'fn:alt');
+  ids.forEach(id=>{const fg=fingOf(id),h=headPos[id];if(!fg||!h||tg[fg[0]][fg[1]])return;tg[fg[0]][fg[1]]=[h.x,h.y,h.wd,h.sh]});return tg} /* each target is the key: centre, width, height */
+function handsSvg(){
+  if(!fullKb()||S.hands===false)return '';const G0=handGeo();if(!G0)return '';
+  const {r,yB}=G0,f=n=>n.toFixed(1),y0=yB+r*.55,y1=yB+r*1.45; /* the palms fade out under the keys */
+  return `<svg class="hands" width="1" height="1" aria-hidden="true"><defs><linearGradient id="hfade" gradientUnits="userSpaceOnUse" x1="0" y1="${f(y0)}" x2="0" y2="${f(y1)}"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`+
+    `<mask id="hmask" maskUnits="userSpaceOnUse" x="-3000" y="-3000" width="6000" height="6000"><rect x="-3000" y="-3000" width="6000" height="${f(y0+3000)}" fill="#fff"/><rect x="-3000" y="${f(y0)}" width="6000" height="${f(y1-y0)}" fill="url(#hfade)"/></mask>`+
+    `<filter id="hglow" filterUnits="userSpaceOnUse" x="-3000" y="-3000" width="6000" height="6000"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`+
+    `<g mask="url(#hmask)"><g filter="url(#hglow)"><path class="hl"/><path class="hr"/></g></g></svg>`;
+}
+function updateHands(){const sv=$('fan')&&$('fan').querySelector('svg.hands'),G0=sv&&handGeo();if(!G0)return;
+  const tg=handTargets(),m=x=>2*G0.c-x,mr=q=>q&&[m(q[0]),q[1],q[2],q[3]];
+  const hl=handPath(G0,['KeyA','KeyS','KeyD','KeyF'].map(id=>headPos[id].x),tg.L);
+  const hr=handPath(G0,['Semicolon','KeyL','KeyK','KeyJ'].map(id=>m(headPos[id].x)),[0,1,2,3,4].map(i=>mr(tg.R[i])));
+  sv.querySelector('.hl').setAttribute('d',hl);const pr=sv.querySelector('.hr');pr.setAttribute('d',hr);pr.setAttribute('transform',`translate(${(2*G0.c).toFixed(1)} 0) scale(-1 1)`)}
+/* the hands follow the lit keys and the held modifiers: watch the heads' classes and redraw on the next frame */
+{let q=0;new MutationObserver(()=>{if(!q)q=requestAnimationFrame(()=>{q=0;updateHands()})}).observe($('fan'),{subtree:true,attributes:true,attributeFilter:['class']})}
 function paintBars(){
   if(!fanW)return;if(fanKey!==headKey()){buildBars();follow.n=0;follow(false);return} /* a page with a different number of rows changes the key set's height: size the rail to it */
   for(const id in barEl){if(id.startsWith('fn:'))continue;const u=headChar(id),b=barEl[id].querySelector('b');b.textContent=u==='\u200b'?'ZW':/^\p{M}/u.test(u)?'◌'+u:u;
@@ -1134,6 +1199,8 @@ function whip(ch){
 }
 /* the whip itself, for any head */
 function whipEl(e){
+  if(fullKb()){const sl=e.querySelector('.slug');e.classList.add('hot');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('hot'),210); /* a computer keyboard: no whip, the key zooms and its letter pops up, as on a phone */
+    if(sl&&!still){if(sl._z)sl._z.cancel();sl._z=sl.animate([{scale:1},{scale:1.28,offset:.35},{scale:1}],{duration:200,easing:'cubic-bezier(.2,.8,.3,1)'})}return}
   const arm=e.firstElementChild,X=d=>`rotateX(${d}deg)`;
   if(arm._a)arm._a.cancel();e.classList.add('hot');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('hot'),210);
   /* a whip: a tiny cock back onto the rest, then faster and faster up over the segment until the paper stops it
@@ -1542,7 +1609,7 @@ addEventListener('keydown',e=>{
   if(inField)return;
   if(e.key==='Tab'&&tgt===ta){e.preventDefault();insert('\t','space');return}
   /* in a game or drill the typed text never reaches the page, so strike the pressed key's own head here (on the page, the strike comes with the letter) */
-  if((G||D)&&pages.hidden&&barEl[e.code]&&!e.ctrlKey&&!e.metaKey)whipEl(barEl[e.code]);
+  if((G||D)&&pages.hidden&&barEl[e.code]&&!e.ctrlKey&&!e.metaKey){whipEl(barEl[e.code]);if(fullKb())keyPop(barEl[e.code])}
   {const f=FNCODE[e.code]&&(barEl['fn:'+FNCODE[e.code]]||e.code==='MetaLeft'&&barEl['fn:win']);if(f){const sl=f.querySelector('.slug');sl.classList.add('down');setTimeout(()=>sl.classList.remove('down'),140)}}
   /* Khmer mode: a physical keyboard types Khmer Unicode (NiDA layout) unless the computer is already sending Khmer */
   /* Khmer always goes in through the same path as the on-screen keys: either the Mac is sending Khmer itself,
@@ -1673,6 +1740,7 @@ function showPanel(id){
     <h4>គ្រាប់ចុច · Keys</h4><div class="rowset">${[['ivory','Ivory'],['black','Black'],['pen','🖊 Ballpoint'],['kid','🧸 Young kids'],['teen','🎮 Older kids']].map(([k,l])=>ch('keys',k,S.keys===k,l)).join('')}</div>
     <h4>ក្ដារចុច · Keyboard</h4><div class="rowset">${[['mac','⌨ Mac'],['windows','⌨ PC'],['ios','📱 iPhone'],['android','📱 Android']].map(([k,l])=>ch('dev',k,dev===k,l)).join('')}</div>
     <h4>ប្លង់ · Layout</h4><div class="rowset">${ch('flat','0',!S.flat,'◠ Curved')}${ch('flat','1',!!S.flat,'▭ Straight rows')}</div>
+    ${fullKb()?`<h4>ដៃ · Hands</h4><div class="rowset">${ch('hands','1',S.hands!==false,'✋ បង្ហាញ · Show')}${ch('hands','0',S.hands===false,'🚫 លាក់ · Hide')}</div>`:''}
     <h4>សំឡេងហៅ · Voice</h4><div class="rowset">${ch('voice','1',S.voice!==false,'🗣 On')}${ch('voice','0',S.voice===false,'🔇 Off')}</div>
     <h4>តន្ត្រី · Music</h4><div class="rowset">${ch('music','off',!TRACKS[S.music],'🔇 Off')}${Object.keys(TRACKS).map(k=>ch('music',k,S.music===k,TRACKS[k].n)).join('')}</div>
     <h4>ស្បែកហ្គេម · Game theme</h4><div class="rowset">${ch('gtheme','pen',S.gtheme!=='kid','🖊 Ballpoint')}${ch('gtheme','kid',S.gtheme==='kid','🧸 Kids')}</div>`}
@@ -1706,6 +1774,7 @@ panel.addEventListener('click',e=>{
   else if(a==='gspd'){{const old=gSpd();S.gspeed=v;const k=gSpd()/old;if(G){G.sp*=k;G.words.forEach(w=>{if(!w.boss)w.vy*=k});if(G.interval)G.interval/=k}}save();showPanel('gset')}
   else if(a==='keys'){if(v==='kid')setGameMode('young');else if(v==='teen')setGameMode('older');else{if(S.kidmode&&S.kidmode!=='off')setGameMode('play');S.keys=v;applyLook();save()}if(G){const was=G.mode;exitGame();startGame({mode:was})}showPanel('gset')}
   else if(a==='dev'){setDev(v);showPanel('gset')}
+  else if(a==='hands'){S.hands=v==='1';save();fanKey='';buildBars();follow.n=0;layout();if(G){gameSize();gameHint()}showPanel('gset')}
   else if(a==='flat'){S.flat=v==='1';save();fanKey='';buildBars();follow.n=0;layout();if(G)gameHint();showPanel('gset')}
   else if(a==='voice'){S.voice=v==='1';save();if(S.voice)vox('combo1',1,true);showPanel('gset')}
   else if(a==='music'){S.music=v;save();audio();musicSync();showPanel('gset')}
@@ -2976,7 +3045,8 @@ function fanHint(rest){
     if(km&&has(P.shift)&&barLayer()!==1){lit('fn:shift');return}
     if(barLayer()===1)lit('fn:shift');return}
   const M=barMap();
-  for(const id in M){const L=M[id].findIndex(u=>u&&rest.startsWith(u));if(L>0){lit(L===1?'fn:shift':'fn:alt');return}}
+  for(const id in M){const L=M[id].findIndex(u=>u&&rest.startsWith(u));if(L>0){const lft=fullKb()&&(FING[id]||[])[0]==='L'; /* the full keyboard: shift and option with the other hand */
+    lit(L===1?(lft?'fn:shift2':'fn:shift'):fullKb()&&(dev!=='mac'||lft)?'fn:alt2':'fn:alt');return}}
   if(barLayer()>0)lit(barLayer()===1?'fn:shift':'fn:alt');
 }
 /* speed up the game: 1×, 1.5×, 2×, 2.5×, 3× and back to 1× */

@@ -38,7 +38,7 @@ const playing=p=>p.evaluate(()=>document.querySelector('.device').classList.cont
       let hot=false;
       for(let i=0;i<40;i++){
         const lit=await p.$$eval('.tbar',bs=>bs.filter(b=>b.querySelector('.slug.hint')).map(b=>b.dataset.c));
-        const mod=lit.includes('fn:shift')?'Shift':lit.includes('fn:alt')?'Alt':null;
+        const mod=lit.some(c=>/^fn:shift/.test(c))?'Shift':lit.some(c=>/^fn:alt/.test(c))?'Alt':null;
         if(mod){await p.keyboard.down(mod);await p.waitForTimeout(30)}
         const code=(await p.$$eval('.tbar',bs=>bs.filter(b=>b.querySelector('.slug.hint')).map(b=>b.dataset.c))).find(c=>!c.startsWith('fn:'));
         if(code){await p.keyboard.press(code);hot=hot||await p.$('.tbar.hot').then(Boolean)}
