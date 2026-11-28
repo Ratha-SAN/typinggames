@@ -15,16 +15,16 @@ Plain static files, no build step. Serve `public/` with any static server to try
 
 ## Hosting (Cloudflare Pages)
 
-The site is **https://typingames.bykhmer.com/**, served by Cloudflare Pages straight from this repo (no build step).
+The site is **https://typinggames.bykhmer.com/**, served by Cloudflare Pages straight from this repo (no build step).
 
 One-time setup in the Cloudflare dashboard:
 
 1. **Workers & Pages → Create → Pages → Connect to Git** → choose `Ratha-SAN/typinggames`.
 2. Build settings: framework preset **None**, build command **empty**, build output directory **`public`**,
    production branch **`main`**. Every push to `main` then deploys by itself.
-3. The project → **Custom domains → Set up a custom domain** → `typingames.bykhmer.com` (the `bykhmer.com` zone
+3. The project → **Custom domains → Set up a custom domain** → `typinggames.bykhmer.com` (the `bykhmer.com` zone
    is already on Cloudflare, so the DNS record is added for you).
-4. Firebase console → Authentication → Settings → **Authorized domains** → add `typingames.bykhmer.com`, so
+4. Firebase console → Authentication → Settings → **Authorized domains** → add `typinggames.bykhmer.com`, so
    sign-in works. `public/firebase-config.js` gives `auth.js` the web config on this domain.
 
 `public/_headers` sets the cache rules on Cloudflare. A Firebase Hosting setup (`firebase.json`, site
