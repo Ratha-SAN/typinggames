@@ -768,6 +768,8 @@ let D=null,G=null; /* G: the InkBow game in progress, if any */ /* the typing le
 const doc=()=>S.docs.find(d=>d.id===S.cur)||S.docs[0];
 /* a computer with a real keyboard starts without the phone keys, until someone turns them on themselves */
 if(!coarse&&!S.oskChosen)S.osk=true;
+/* a computer (mouse and real keyboard) starts on the ballpoint keys in straight rows, once; the player can change both in game settings */
+if(!S.deskLook&&matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches){if(!S.kidmode||S.kidmode==='off')S.keys='pen';S.flat=true;S.deskLook=1}
 /* every start opens on a blank page; earlier pages stay in the Pages list. Not saved until something is typed,
    so an untouched blank page never outranks a newer copy in Telegram's cloud. */
 function freshPage(){const c=doc();if(c&&c.text){const n={id:uid(),text:'',t:Date.now()};S.docs.push(n);S.cur=n.id}
