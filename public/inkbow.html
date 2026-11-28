@@ -155,6 +155,8 @@ textarea.txt::selection{background:rgba(240,162,58,.45);color:transparent}
 .fixedpaper .fan{left:var(--cx,var(--rx,50%))} /* with a fixed page the keys and typebars stay put; only the guide travels */
 .fan{position:absolute;left:var(--rx,50%);top:var(--py,-14px);width:0;height:0;z-index:3;pointer-events:none}
 .fan svg{position:absolute;overflow:visible}
+.fan svg.hands{z-index:5;pointer-events:none}.fan svg.hands path{fill:currentColor;fill-opacity:.09;stroke:currentColor;stroke-width:2.3;stroke-dasharray:.1 3.8;stroke-linecap:round;stroke-linejoin:round}
+.fan svg.hands{color:#3a3530}[data-keys=pen] .fan svg.hands{color:#1f3a93}[data-keys=black] .fan svg.hands,[data-keys=teen] .fan svg.hands{color:#e9e4d8}
 .fan{transform:scale(var(--fk,1));transform-origin:0 0}
 .tbar{position:absolute;left:0;top:0;width:0;height:0}
 .arm{position:absolute;top:0;transform-style:preserve-3d;transform-origin:50% var(--pv)}
@@ -1019,7 +1021,7 @@ function buildBars(){
     TMAX=(touch?68:62)*Math.PI/180,
     lnd=(touch&&innerWidth>innerHeight),DY=Math.round(fs*(lnd?1.45:1.9))+(S.pred?(lnd?16:30):(lnd?4:14)); /* clear space under the paper for the floating words, and a gap even without them; */ /* the key set sits this far below the print line, in its own area under the paper's edge; the bars reach up to the line */
   const half=touch?Math.min(W/2-.5,460):W/2-6; /* half the width the key set may fill; a phone layout on a wide window stops at 920px */
-  const w0=Math.round(Math.max((letterW()||fs*.6)*1.3,fs*.72)+3),h0=Math.round(fs*1.15+4);
+  const w0=fullKb()?Math.round(fs*1.15+4):Math.round(Math.max((letterW()||fs*.6)*1.3,fs*.72)+3) /* the full keyboard has square keys, whatever the page font (or whether it has loaded yet) */,h0=Math.round(fs*1.15+4);
   const rows=headRows().concat([fnItems()]);
   const arc=(A,B,T=TMAX)=>{const smp=[],N=300;let len=0;for(let k=0;k<=N;k++){const t=-T+2*T*k/N,q=[A*Math.sin(t),B*Math.cos(t)];if(k)len+=Math.hypot(q[0]-smp[k-1][0],q[1]-smp[k-1][1]);q.push(len);smp.push(q)}return {smp,len}};
   /* on a phone the heads grow toward a comfortable thumb size, as far as the width and about half of the screen's height
@@ -1088,7 +1090,7 @@ function buildBars(){
   if(touch&&lay.ext>0){let sx=half/lay.ext;
     if(lnd)sx=Math.min(300/lay.ext,sx,Math.max(1,1.55*sh/Math.max(1,lay.out[0].wd))); /* on a wide, short screen keep the heads from stretching into flat slabs: they stay close to key-shaped and the set sits in the middle */lay.out.forEach(o=>{o.x*=sx;o.wd*=sx})}
   headPos={};lay.out.forEach(o=>headPos[o.id]={x:o.x,y:o.y,sh,wd:o.wd});
-  const {out,dB,b0}=lay;fanB=lay.maxY;fanSh=sh*.6;fanLnd=lnd;
+  const {out,dB,b0}=lay;fanB=lay.maxY+(fullKb()&&S.hands!==false?(sh+RG)*1.2:0); /* room under the keys for the palms */fanSh=sh*.6;fanLnd=lnd;
   /* the heads are drawn a little bigger than the slots they are laid out in, so the clear margin between keys shrinks while the keys themselves stay as large as before */
   const IH=touch?4:2,IW=touch?2.5:1.5;
   let h='';const segs=[],rests=[];
@@ -1105,12 +1107,33 @@ function buildBars(){
   const path=pts=>'M'+pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L');
   const sv=`<svg width="1" height="1">`+rests.map(r=>`<path d="${path(r)}" fill="none" stroke="#0b0a09" stroke-width="${(sh*1.12).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>`).join('')+
     segs.map((sg,i)=>`<path d="${path(sg)}" fill="none" stroke="var(--brass)" stroke-width="${i?1.5:4}" stroke-linecap="round" stroke-linejoin="round" opacity="${i?.65:1}"/>`).join('')+`</svg>`;
-  fan.innerHTML=sv+h;
+  fan.innerHTML=sv+h+handsSvg();
   for(const k in barEl)delete barEl[k];fan.querySelectorAll('.tbar').forEach(e=>barEl[e.dataset.c]=e);
   setTimeout(renderPreds,0);
   const sl=rail.querySelector('.spool.l'),sr=rail.querySelector('.spool.r');
   [[sl,-1],[sr,1]].forEach(([e,d2])=>{if(e){e.style.setProperty('--sp',(d2*(W/2-22))+'px');e.style.setProperty('--spt',(py+24)+'px')}});
   paintBars();
+}
+/* ---------- hands on the home row ----------
+   Dotted outlines of two hands resting on the full keyboard: the fingertips on A S D F and J K L ;, the thumbs on the
+   space bar, the palms fading out below the keys. Drawn from the laid-out heads, so they follow every size */
+function handsSvg(){
+  if(!fullKb()||S.hands===false||!headPos)return '';
+  const P=id=>headPos[id],A=P('KeyA'),Sk=P('KeyS'),F=P('KeyF'),J=P('KeyJ'),Z=P('KeyZ'),sp=P('fn:space');if(!A||!Sk||!F||!J||!Z||!sp)return '';
+  const u=Sk.x-A.x,r=Z.y-A.y,yH=A.y,yB=sp.y,f=n=>n.toFixed(1);
+  /* the left hand, pinky to index; the right hand is its mirror about the middle of F and J */
+  const xs=['KeyA','KeyS','KeyD','KeyF'].map(id=>P(id).x),W=[.32,.37,.39,.39].map(k=>k*u),L=[.28,.06,-.04,.12].map(k=>k*r);
+  const tip=i=>yH-A.sh*.32+L[i],yV=yB-r*.15,bot=yB+r*2.1,tx=xs[3]+u*.85,tw=u*.42;
+  let d=`M${f(xs[0]-W[0]-u*.3)} ${f(bot)}Q${f(xs[0]-W[0]-u*.05)} ${f(yB+r*.45)} ${f(xs[0]-W[0])} ${f(yB-r*.25)}`;
+  xs.forEach((x,i)=>{const w=W[i],t=tip(i);
+    if(i){const pw=W[i-1],px=xs[i-1];d+=`L${f(px+pw)} ${f(yV-r*.2)}Q${f((px+pw+x-w)/2)} ${f(yV+r*.12)} ${f(x-w)} ${f(yV-r*.2)}`}
+    d+=`L${f(x-w)} ${f(t+w)}A${f(w)} ${f(w)} 0 0 1 ${f(x+w)} ${f(t+w)}`});
+  const xi=xs[3]+W[3]; /* the thumb leaves the palm under the index finger and lies on the space bar */
+  d+=`L${f(xi)} ${f(yV-r*.35)}Q${f(xi+u*.25)} ${f(yB-r*.55)} ${f(tx-tw*.55)} ${f(yB-tw*.85)}A${f(tw)} ${f(tw)} 0 0 1 ${f(tx+tw*.75)} ${f(yB+tw*.25)}Q${f(xs[3]+u*.75)} ${f(yB+r*.9)} ${f(xs[3]+u*.35)} ${f(bot)}`;
+  const c=(F.x+J.x)/2,y0=yB+r*.55,y1=yB+r*1.45; /* the palms fade out under the keys */
+  return `<svg class="hands" width="1" height="1" aria-hidden="true"><defs><linearGradient id="hfade" gradientUnits="userSpaceOnUse" x1="0" y1="${f(y0)}" x2="0" y2="${f(y1)}"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`+
+    `<mask id="hmask" maskUnits="userSpaceOnUse" x="-3000" y="-3000" width="6000" height="6000"><rect x="-3000" y="-3000" width="6000" height="${f(y0+3000)}" fill="#fff"/><rect x="-3000" y="${f(y0)}" width="6000" height="${f(y1-y0)}" fill="url(#hfade)"/></mask></defs>`+
+    `<g mask="url(#hmask)"><path d="${d}"/><path d="${d}" transform="translate(${f(2*c)} 0) scale(-1 1)"/></g></svg>`;
 }
 function paintBars(){
   if(!fanW)return;if(fanKey!==headKey()){buildBars();follow.n=0;follow(false);return} /* a page with a different number of rows changes the key set's height: size the rail to it */
@@ -1134,6 +1157,8 @@ function whip(ch){
 }
 /* the whip itself, for any head */
 function whipEl(e){
+  if(fullKb()){const sl=e.querySelector('.slug');e.classList.add('hot');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('hot'),210); /* a computer keyboard: no whip, the key zooms and its letter pops up, as on a phone */
+    if(sl&&!still){if(sl._z)sl._z.cancel();sl._z=sl.animate([{scale:1},{scale:1.28,offset:.35},{scale:1}],{duration:200,easing:'cubic-bezier(.2,.8,.3,1)'})}return}
   const arm=e.firstElementChild,X=d=>`rotateX(${d}deg)`;
   if(arm._a)arm._a.cancel();e.classList.add('hot');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('hot'),210);
   /* a whip: a tiny cock back onto the rest, then faster and faster up over the segment until the paper stops it
@@ -1542,7 +1567,7 @@ addEventListener('keydown',e=>{
   if(inField)return;
   if(e.key==='Tab'&&tgt===ta){e.preventDefault();insert('\t','space');return}
   /* in a game or drill the typed text never reaches the page, so strike the pressed key's own head here (on the page, the strike comes with the letter) */
-  if((G||D)&&pages.hidden&&barEl[e.code]&&!e.ctrlKey&&!e.metaKey)whipEl(barEl[e.code]);
+  if((G||D)&&pages.hidden&&barEl[e.code]&&!e.ctrlKey&&!e.metaKey){whipEl(barEl[e.code]);if(fullKb())keyPop(barEl[e.code])}
   {const f=FNCODE[e.code]&&(barEl['fn:'+FNCODE[e.code]]||e.code==='MetaLeft'&&barEl['fn:win']);if(f){const sl=f.querySelector('.slug');sl.classList.add('down');setTimeout(()=>sl.classList.remove('down'),140)}}
   /* Khmer mode: a physical keyboard types Khmer Unicode (NiDA layout) unless the computer is already sending Khmer */
   /* Khmer always goes in through the same path as the on-screen keys: either the Mac is sending Khmer itself,
@@ -1673,6 +1698,7 @@ function showPanel(id){
     <h4>គ្រាប់ចុច · Keys</h4><div class="rowset">${[['ivory','Ivory'],['black','Black'],['pen','🖊 Ballpoint'],['kid','🧸 Young kids'],['teen','🎮 Older kids']].map(([k,l])=>ch('keys',k,S.keys===k,l)).join('')}</div>
     <h4>ក្ដារចុច · Keyboard</h4><div class="rowset">${[['mac','⌨ Mac'],['windows','⌨ PC'],['ios','📱 iPhone'],['android','📱 Android']].map(([k,l])=>ch('dev',k,dev===k,l)).join('')}</div>
     <h4>ប្លង់ · Layout</h4><div class="rowset">${ch('flat','0',!S.flat,'◠ Curved')}${ch('flat','1',!!S.flat,'▭ Straight rows')}</div>
+    ${fullKb()?`<h4>ដៃ · Hands</h4><div class="rowset">${ch('hands','1',S.hands!==false,'✋ បង្ហាញ · Show')}${ch('hands','0',S.hands===false,'🚫 លាក់ · Hide')}</div>`:''}
     <h4>សំឡេងហៅ · Voice</h4><div class="rowset">${ch('voice','1',S.voice!==false,'🗣 On')}${ch('voice','0',S.voice===false,'🔇 Off')}</div>
     <h4>តន្ត្រី · Music</h4><div class="rowset">${ch('music','off',!TRACKS[S.music],'🔇 Off')}${Object.keys(TRACKS).map(k=>ch('music',k,S.music===k,TRACKS[k].n)).join('')}</div>
     <h4>ស្បែកហ្គេម · Game theme</h4><div class="rowset">${ch('gtheme','pen',S.gtheme!=='kid','🖊 Ballpoint')}${ch('gtheme','kid',S.gtheme==='kid','🧸 Kids')}</div>`}
@@ -1706,6 +1732,7 @@ panel.addEventListener('click',e=>{
   else if(a==='gspd'){{const old=gSpd();S.gspeed=v;const k=gSpd()/old;if(G){G.sp*=k;G.words.forEach(w=>{if(!w.boss)w.vy*=k});if(G.interval)G.interval/=k}}save();showPanel('gset')}
   else if(a==='keys'){if(v==='kid')setGameMode('young');else if(v==='teen')setGameMode('older');else{if(S.kidmode&&S.kidmode!=='off')setGameMode('play');S.keys=v;applyLook();save()}if(G){const was=G.mode;exitGame();startGame({mode:was})}showPanel('gset')}
   else if(a==='dev'){setDev(v);showPanel('gset')}
+  else if(a==='hands'){S.hands=v==='1';save();fanKey='';buildBars();follow.n=0;layout();if(G){gameSize();gameHint()}showPanel('gset')}
   else if(a==='flat'){S.flat=v==='1';save();fanKey='';buildBars();follow.n=0;layout();if(G)gameHint();showPanel('gset')}
   else if(a==='voice'){S.voice=v==='1';save();if(S.voice)vox('combo1',1,true);showPanel('gset')}
   else if(a==='music'){S.music=v;save();audio();musicSync();showPanel('gset')}
