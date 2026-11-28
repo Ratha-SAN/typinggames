@@ -433,8 +433,12 @@ function frontNote(){if(!G)return null;for(var i=0;i<G.notes.length;i++){var n=G
 // ---------- loop ----------
 // ?fps=1 shows frames per second and the slowest frame, to check smoothness on a real phone
 var fpsBox=/[?&]fps/.test(location.search)?document.body.appendChild(document.createElement("div")):null,fpsN=0,fpsT=0,fpsWorst=0,fpsLast=0;
-if(fpsBox)fpsBox.style.cssText="position:fixed;left:6px;top:calc(60px + var(--sat));z-index:9;font:12px monospace;background:#fff8;padding:2px 5px;pointer-events:none";
-function fpsTick(ts){if(fpsLast)fpsWorst=Math.max(fpsWorst,ts-fpsLast);fpsLast=ts;fpsN++;if(ts-fpsT>500){fpsBox.textContent=Math.round(fpsN*1000/(ts-fpsT))+" fps · worst "+Math.round(fpsWorst)+" ms";fpsN=0;fpsT=ts;fpsWorst=0}}
+if(fpsBox)fpsBox.style.cssText="position:fixed;left:6px;top:calc(60px + var(--sat));z-index:9;white-space:pre;font:12px monospace;background:#fff8;padding:2px 5px;pointer-events:none";
+// also: how long from a key reaching the page to the next frame (key→frame), and how long our own code took (js)
+var keyAt=0,keyJs=0,keyFrame=0,keyLast="";
+function fpsTick(ts){if(fpsLast)fpsWorst=Math.max(fpsWorst,ts-fpsLast);fpsLast=ts;fpsN++;
+  if(keyAt){keyFrame=performance.now()-keyAt;keyAt=0;keyLast="key→frame "+Math.round(keyFrame)+" ms · js "+keyJs.toFixed(1)+" ms"}
+  if(ts-fpsT>500){fpsBox.textContent=Math.round(fpsN*1000/(ts-fpsT))+" fps · worst "+Math.round(fpsWorst)+" ms"+(keyLast?"\n"+keyLast:"");fpsN=0;fpsT=ts;fpsWorst=0}}
 function loop(ts){
   raf=requestAnimationFrame(loop);if(fpsBox)fpsTick(ts);var dt=Math.min(.05,(ts-(lastT||ts))/1000);lastT=ts;cues();
   if(!G||G.paused||G.over){draw();return}
@@ -475,18 +479,25 @@ function splat(x,y,great){var now=performance.now();
   if(great)fx.push({kind:"seal",x:x,y:y,seed:Math.random()*1e4,t0:now,life:.5})}
 function say(text,col,size,x,y){var g=G&&W?geo():null;fx=fx.filter(function(f){return f.kind!=="word"});fx.push({kind:"word",text:text,col:col,size:size,x:x||W/2,y:y||(g?g.hitY-g.r*3.2:H/2),t0:performance.now(),life:1.1})}
 
-var kin=$("kin"),composing=false,prev="",cut="",cutAt=0;
+var kin=$("kin"),composing=false,prev="",cut="",cutAt=0,held="";
 // Gboard treats Khmer (no spaces) as one endless "composing" word and re-sends all of it on every key,
 // which stalls Safari for ~200ms per hit. So we take each letter as soon as it shows up and empty the box at once.
 kin.addEventListener("compositionstart",function(){composing=true});
 kin.addEventListener("compositionend",function(){composing=false;flush()});
 kin.addEventListener("input",flush);
-function flush(){var v=kin.value,i=0;while(i<prev.length&&i<v.length&&v[i]===prev[i])i++;
+// best path: take a typed letter before Safari writes it into the box, and cancel the write, so the page never
+// changes while typing (no editing work, nothing for the keyboard to sync). Composing keyboards fall back to flush().
+kin.addEventListener("beforeinput",function(e){
+  if(e.inputType!=="insertText"||!e.data||!e.cancelable)return;
+  e.preventDefault();if(e.data===held){held="";return} // the keyboard committing a composed letter we already took
+  held="";var a=Array.from(e.data);keyAt=performance.now();press(a[a.length-1]);keyJs=performance.now()-keyAt});
+function flush(){keyAt=performance.now();var v=kin.value,i=0;while(i<prev.length&&i<v.length&&v[i]===prev[i])i++;
   var a=Array.from(v.slice(i)),ch=a[a.length-1],now=performance.now();prev=v;
+  held=composing?v:"";
   if(v){kin.value="";prev="";
     if(v===cut&&now-cutAt<150)return; // the keyboard handing back the letter we just took
     cut=v.length<4?v:"";cutAt=now}
-  if(ch)press(ch)} // one key gives one letter: if the keyboard re-sends an old word, only its newest letter counts
+  if(ch)press(ch);keyJs=performance.now()-keyAt} // one key gives one letter: if the keyboard re-sends an old word, only its newest letter counts
 // a computer without a Khmer layout: map physical keys through the NiDA layout so the game still works
 kin.addEventListener("keydown",function(e){
   if(desk)flash(e.code);
