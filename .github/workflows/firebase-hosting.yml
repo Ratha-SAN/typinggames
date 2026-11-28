@@ -2,9 +2,9 @@ name: Deploy to Firebase Hosting
 
 # Deploys public/ to the "typinggames" site of the same Firebase project as the
 # typing tutor, so sign-in and progress sync are shared.
+# The site is served by Cloudflare Pages (typingames.bykhmer.com), which deploys on every push by itself.
+# This Firebase deploy is optional and runs only when started by hand (Actions → Run workflow).
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
