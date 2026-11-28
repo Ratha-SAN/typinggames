@@ -13,21 +13,22 @@ Typing games for the standard NiDA Khmer keyboard, split out of
 
 Plain static files, no build step. Serve `public/` with any static server to try it locally.
 
-## Hosting (Firebase)
+## Hosting (Cloudflare Pages)
 
-`firebase.json` deploys `public/` to the Hosting site **`typinggames`** in the same Firebase project as the
-tutor (`modernkhmertyping`), so sign-in and progress sync are shared (`auth.js` reads the web config from
-`/__/firebase/init.json`). `.github/workflows/firebase-hosting.yml` deploys on every push to `main`.
+The site is **https://typingames.bykhmer.com/**, served by Cloudflare Pages straight from this repo (no build step).
 
-One-time setup:
+One-time setup in the Cloudflare dashboard:
 
-1. Firebase console → Hosting → **Add another site** → site ID `typinggames` (if that ID is taken, pick another
-   and change `"site"` in `firebase.json`).
-2. GitHub → this repo → Settings → Secrets and variables → Actions → add **`FIREBASE_SERVICE_ACCOUNT`** with the
-   same service-account JSON key the tutor repo uses. The account needs the *Firebase Hosting Admin* and
-   *Service Usage Consumer* roles.
-3. Firebase console → Authentication → Settings → **Authorized domains** → add `typinggames.web.app` so Google
-   sign-in works on the new site.
+1. **Workers & Pages → Create → Pages → Connect to Git** → choose `Ratha-SAN/typinggames`.
+2. Build settings: framework preset **None**, build command **empty**, build output directory **`public`**,
+   production branch **`main`**. Every push to `main` then deploys by itself.
+3. The project → **Custom domains → Set up a custom domain** → `typingames.bykhmer.com` (the `bykhmer.com` zone
+   is already on Cloudflare, so the DNS record is added for you).
+4. Firebase console → Authentication → Settings → **Authorized domains** → add `typingames.bykhmer.com`, so
+   sign-in works. `public/firebase-config.js` gives `auth.js` the web config on this domain.
+
+`public/_headers` sets the cache rules on Cloudflare. A Firebase Hosting setup (`firebase.json`, site
+`typinggames`) is kept as an optional fallback; its workflow runs only when started by hand.
 
 ## Notes
 
