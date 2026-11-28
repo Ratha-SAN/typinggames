@@ -155,6 +155,7 @@ textarea.txt::selection{background:rgba(240,162,58,.45);color:transparent}
 .fixedpaper .fan{left:var(--cx,var(--rx,50%))} /* with a fixed page the keys and typebars stay put; only the guide travels */
 .fan{position:absolute;left:var(--rx,50%);top:var(--py,-14px);width:0;height:0;z-index:3;pointer-events:none}
 .fan svg{position:absolute;overflow:visible}
+.fan{transform:scale(var(--fk,1));transform-origin:0 0}
 .tbar{position:absolute;left:0;top:0;width:0;height:0}
 .arm{position:absolute;top:0;transform-style:preserve-3d;transform-origin:50% var(--pv)}
 .arm::before{content:"";position:absolute;left:50%;top:var(--pv);bottom:calc(var(--sh) - 2px);width:2px;margin-left:-1px;border-radius:1px;
@@ -604,6 +605,19 @@ a.chip{display:inline-flex;align-items:center;color:var(--panel-text);text-decor
   .result .card{max-width:400px}
   .toast{top:64px}
 }
+@media (min-width:900px) and (hover:hover) and (pointer:fine){ /* the tool strip hugs its buttons instead of a long empty bar */
+  .tools{width:fit-content;max-width:100%;margin-inline:auto;padding:4px 14px;gap:4px}
+  .tb.main{font-size:15px;height:42px}
+  .tb.devb{gap:6px;min-width:96px;justify-content:center;box-shadow:inset 0 0 0 1.3px currentColor;opacity:.92}
+}
+/* big screens: a wider sheet and machine, so the play area is not a narrow column in the middle of the desk */
+@media (min-width:1400px) and (min-height:860px) and (hover:hover) and (pointer:fine){
+  .device{width:min(1080px,calc(100vw - 160px))}
+  .page{width:min(100%,940px)}
+  .carriage{left:calc((100% - min(100%,940px))/2 - 30px);right:calc((100% - min(100%,940px))/2 - 30px)}
+  .tb.main{font-size:16px;height:46px;padding:0 18px}.tb svg.i{width:24px;height:24px}
+  .toast{font-size:16px}
+}
 @media (min-width:900px) and (hover:hover) and (pointer:fine) and (max-height:700px){
   .device{padding-top:12px}.chassis{margin-bottom:10px}.pages{inset:12px 32px 10px}
 }
@@ -929,6 +943,9 @@ function detectDev(){const ua=navigator.userAgent||'',pf=navigator.platform||'';
   if(/Mac/.test(pf||ua))return 'mac';return 'windows'}
 let dev=detectDev();try{const v=localStorage.getItem('twDevice');if(/^(mac|windows|ios|android)$/.test(v||''))dev=v}catch(e){}
 const isPhone=()=>dev==='ios'||dev==='android';
+/* a computer with a mouse: the type heads and falling words grow with a big screen (1 at 1280×800, up to 1.4) */
+const deskMQ=matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)');
+const deskK=()=>!isPhone()&&deskMQ.matches?Math.max(1,Math.min(1.4,innerHeight/800,innerWidth/1280)):1;
 const BARS=KROWS.flatMap((r,ri)=>r.map((c,i)=>({c,x:i+[0,1.5,1.8,2.3][ri]+ri*.01}))).sort((p,q)=>p.x-q.x).map(o=>o.c);
 let headPos=null,predMap={};
 const barEl={},mods={shift:false,alt:false};let fanW=0,fanB=0,fanSh=0,fanKey='',fanLnd=false;
@@ -1081,7 +1098,7 @@ function paintBars(){
   const km=S.lang==='km',pn=isPhone()&&mode==='123',T={shift:pn?(moreOn?'123':'#+='):'⇧',alt:dev==='mac'?'⌥':'AltGr',num:mode==='123'?(km?'កខគ':'ABC'):(km?'១២៣':'123'),khan:barLayer()===1?'៕':'។',globe:km?'A':'ក',back:'⌫',enter:'↵',space:km?'ខ្មែរ':'English'};
   for(const k in T){const e=barEl['fn:'+k];if(!e)continue;const sl=e.firstElementChild.firstElementChild,b=sl.firstElementChild;
     if(k==='globe'){if(!b.querySelector('svg'))b.innerHTML=svg(IC.globe);b.style.fontSize='';b.parentNode.setAttribute('aria-label',km?'Switch to English':'ប្តូរទៅភាសាខ្មែរ');continue} /* the language key is a globe, the same in both languages */
-    b.textContent=T[k];b.style.fontSize=(k==='space'||k==='num'||(k==='alt'&&dev!=='mac')||(k==='shift'&&pn))?'.62em':'';
+    b.textContent=T[k];b.style.fontSize=k==='alt'&&dev!=='mac'?'.5em':(k==='space'||k==='num'||(k==='shift'&&pn))?'.62em':''; /* AltGr is five letters on a one-letter head */
     sl.classList.toggle('on',k==='shift'?(pn?moreOn:(shift>0||mods.shift)):k==='alt'?!!(altOn||mods.alt):k==='num'?mode==='123':false)}
   renderPreds();
 }
@@ -1177,7 +1194,8 @@ function follow(smooth=true){
        moment: on a short screen the text cannot always scroll that far, and sizing from the live caret then grew the
        rail a step on every key, squeezing the paper and making it jump */
     const pyW=pyL; /* the fixed line height, not the caret's, which changes a few px between a line start and mid-line */
-    if(fanB){const want=Math.max(40,Math.ceil(pyW+fanB+fanSh/1.2+8)); /* the rail ends just under the lowest keys, so the key set sits on the toolbar and the page gets the room */if(Math.abs(rail.offsetHeight-want)>1){rail.style.height=want+'px';
+    const fk=deskK();device.style.setProperty('--fk',fk); /* big screens: the whole key set is drawn larger, pivoting on the print point */
+    if(fanB){const want=Math.max(40,Math.ceil(pyW+(fanB+fanSh/1.2)*fk+8)); /* the rail ends just under the lowest keys, so the key set sits on the toolbar and the page gets the room */if(Math.abs(rail.offsetHeight-want)>1){rail.style.height=want+'px';
       if((follow.n=(follow.n||0)+1)<4)requestAnimationFrame(layout)} /* the paper changed height: measure it again and settle */
     else follow.n=0}}
   const rl=rail?rail.getBoundingClientRect().left:0,pr=pageEl.getBoundingClientRect();
@@ -1495,6 +1513,8 @@ addEventListener('keydown',e=>{
   const tgt=e.target,inField=tgt!==ta&&/^(INPUT|SELECT|TEXTAREA)$/.test(tgt.tagName);
   if(inField)return;
   if(e.key==='Tab'&&tgt===ta){e.preventDefault();insert('\t','space');return}
+  /* in a game or drill the typed text never reaches the page, so strike the pressed key's own head here (on the page, the strike comes with the letter) */
+  if((G||D)&&pages.hidden&&barEl[e.code]&&!e.ctrlKey&&!e.metaKey)whipEl(barEl[e.code]);
   /* Khmer mode: a physical keyboard types Khmer Unicode (NiDA layout) unless the computer is already sending Khmer */
   /* Khmer always goes in through the same path as the on-screen keys: either the Mac is sending Khmer itself,
      or the page is in Khmer mode and the key position is mapped */
@@ -1529,12 +1549,14 @@ const TOOLS=[ /* grouped: writing | practice | look and sound | you; a null is a
   {id:'acct',label:'Account and sign in'}
 ];
 let openPanel=null,timerEnd=0,timerInt;
+const devAlt=()=>({mac:'windows',windows:'mac',ios:'android',android:'ios'})[dev]; /* the toggle stays on its own kind: computer or phone */
 function renderTools(){
   const gm=G&&G.mode;
   tools.innerHTML=`<button class="tb chev${S.more?' on':''}" data-t="chev" aria-label="${S.more?'Back to the games':'More: writing page and tools'}" title="${S.more?'Games':'More'}">${svg(IC.chev)}</button>`+
     `<button class="tb main${gm==='lesson'?' on':''}" data-t="glearn" aria-label="Lesson games" title="Play the lessons as a game">${svg(IC.learn)}<span>មេរៀន</span></button>`+
     `<button class="tb main${gm==='play'?' on':''}" data-t="gplay" aria-label="Play InkBow" title="Play">${svg(IC.game)}<span>លេង</span></button>`+
     `<button class="tb main kidb${S.kidmode==='young'||S.kidmode==='older'?' on':''}" data-t="kid" aria-label="Kids mode: ${S.kidmode==='young'?'young kids':S.kidmode==='older'?'older kids':'off'}. Tap to change" title="Kids mode">${S.kidmode==='young'?'ក្មេងតូច':S.kidmode==='older'?'ក្មេងធំ':'ក្មេង'}</button>`+
+    `<button class="tb main devb" data-t="dev" aria-label="Keyboard: ${DEVN[dev]}. Click to switch to ${DEVN[devAlt()]}" title="ក្ដារចុច · Keyboard: ${DEVN[dev]} → ${DEVN[devAlt()]}">${svg(IC.keys)}<span>${DEVN[dev]}</span></button>`+
     `<button class="tb main${openPanel==='gset'?' open':''}" data-t="gset" aria-label="Game settings: speed, keys, layout and theme" title="Game settings">${svg(IC.set)}</button>`+
     `<button class="tb fold${!G&&!D?' on':''}" data-t="write" aria-label="Writing page" title="Writing page">${svg(IC.write)}</button><span class="div fold"></span>`+
     `<button class="tb fold" data-t="tutor" aria-label="Keyboard tutor (ហាត់វាយ)" title="Keyboard tutor">${svg(IC.tutor)}</button>`+
@@ -1585,6 +1607,7 @@ tools.addEventListener('click',e=>{
     if(G)exitGame();$('gmenu').hidden=true;device.classList.remove('menuon');setGameMode(nx==='young'?'young':nx==='older'?'older':'learn');
     startGame(nx==='older'?{mode:'play'}:{mode:'lesson'});renderTools();return}
   else if(id==='gset'){openPanel==='gset'?closePanel():showPanel('gset');return}
+  else if(id==='dev'){setDev(devAlt());focusTa();return}
   else if(id==='gspeed'){const old=gSpd();S.gspeed=S.gspeed==='fast'?'slow':'fast';const k=gSpd()/old;
     if(G){G.sp*=k;G.words.forEach(w=>{if(!w.boss)w.vy*=k});if(G.interval)G.interval/=k}
     toast(S.gspeed==='fast'?'លឿន · Fast':'យឺត · Slow');save();renderTools();focusTa();return}
@@ -1600,6 +1623,14 @@ tools.addEventListener('click',e=>{
   else if(t&&t.toggle){S[t.toggle]=!S[t.toggle];applyLook();toast(NAMES[t.toggle]+(S[t.toggle]?' on':' off'));if(t.toggle==='bell'&&S.bell)ding();if(t.toggle==='sound'&&S.sound)play('key')}
   save();renderTools();focusTa();
 });
+/* which keyboard the heads copy; Mac and Windows also pick the Khmer map for a physical keyboard. A running game keeps going */
+const DEVN={mac:'Mac',windows:'PC',ios:'iPhone',android:'Android'},DEVK={mac:'ម៉ាក់',windows:'កុំព្យូទ័រ',ios:'អាយហ្វូន',android:'អង់ដ្រូអ៊ីត'};
+function setDev(v,quiet){if(!DEVN[v])return;dev=v;try{localStorage.setItem('twDevice',dev)}catch(e){}
+  plat=(dev==='mac'||dev==='ios')?'mac':'windows';
+  if(dev==='mac'||dev==='windows'){try{localStorage.setItem('nidaPlat',plat)}catch(e){}} /* shared with the tutor */
+  const m=window.NIDA&&window.NIDA[plat];if(m){for(const k in KMP)delete KMP[k];Object.assign(KMP,m)}
+  mode='abc';shift=0;altOn=0;moreOn=false;buildKb();layout();paintBars();
+  if(G){gameSize();gameHint()}renderTools();if(!quiet)toast(DEVK[dev]+' · '+DEVN[dev]+' keyboard')}
 function closePanel(){openPanel=null;panel.hidden=true;renderTools()}
 function showPanel(id){
   openPanel=id;panel.hidden=false;
@@ -1611,6 +1642,7 @@ function showPanel(id){
   else if(id==='gset'){const ch=(a,v,on,l)=>`<button class="chip${on?' sel':''}" data-a="${a}" data-v="${v}">${l}</button>`;
     panel.innerHTML=`<h4>ល្បឿន · Speed</h4><div class="rowset">${ch('gspd','slow',S.gspeed!=='fast'&&S.gspeed!=='normal','🐢 យឺត · Slow')}${ch('gspd','normal',S.gspeed==='normal','🚶 ធម្មតា · Normal')}${ch('gspd','fast',S.gspeed==='fast','⚡ លឿន · Fast')}</div>
     <h4>គ្រាប់ចុច · Keys</h4><div class="rowset">${[['ivory','Ivory'],['black','Black'],['pen','🖊 Ballpoint'],['kid','🧸 Young kids'],['teen','🎮 Older kids']].map(([k,l])=>ch('keys',k,S.keys===k,l)).join('')}</div>
+    <h4>ក្ដារចុច · Keyboard</h4><div class="rowset">${[['mac','⌨ Mac'],['windows','⌨ PC'],['ios','📱 iPhone'],['android','📱 Android']].map(([k,l])=>ch('dev',k,dev===k,l)).join('')}</div>
     <h4>ប្លង់ · Layout</h4><div class="rowset">${ch('flat','0',!S.flat,'◠ Curved')}${ch('flat','1',!!S.flat,'▭ Straight rows')}</div>
     <h4>សំឡេងហៅ · Voice</h4><div class="rowset">${ch('voice','1',S.voice!==false,'🗣 On')}${ch('voice','0',S.voice===false,'🔇 Off')}</div>
     <h4>តន្ត្រី · Music</h4><div class="rowset">${ch('music','off',!TRACKS[S.music],'🔇 Off')}${Object.keys(TRACKS).map(k=>ch('music',k,S.music===k,TRACKS[k].n)).join('')}</div>
@@ -1644,6 +1676,7 @@ panel.addEventListener('click',e=>{
   else if(a==='selall'){closePanel();ta.focus();ta.select()}
   else if(a==='gspd'){{const old=gSpd();S.gspeed=v;const k=gSpd()/old;if(G){G.sp*=k;G.words.forEach(w=>{if(!w.boss)w.vy*=k});if(G.interval)G.interval/=k}}save();showPanel('gset')}
   else if(a==='keys'){if(v==='kid')setGameMode('young');else if(v==='teen')setGameMode('older');else{if(S.kidmode&&S.kidmode!=='off')setGameMode('play');S.keys=v;applyLook();save()}if(G){const was=G.mode;exitGame();startGame({mode:was})}showPanel('gset')}
+  else if(a==='dev'){setDev(v);showPanel('gset')}
   else if(a==='flat'){S.flat=v==='1';save();fanKey='';buildBars();follow.n=0;layout();if(G)gameHint();showPanel('gset')}
   else if(a==='voice'){S.voice=v==='1';save();if(S.voice)vox('combo1',1,true);showPanel('gset')}
   else if(a==='music'){S.music=v;save();audio();musicSync();showPanel('gset')}
@@ -1660,11 +1693,7 @@ panel.addEventListener('input',e=>{
   else if(t.id==='sOsk'){S.osk=t.checked;S.oskChosen=true;applyOsk();renderTools();openPanel='set';layout()}
   else if(t.id==='sErase'){S.noErase=t.checked}
   else if(t.id==='sMove'){S.fixedPaper=!t.checked;follow(false)}
-  else if(t.id==='sDev'){dev=t.value;try{localStorage.setItem('twDevice',dev)}catch(e){}
-    plat=(dev==='mac'||dev==='ios')?'mac':'windows';
-    if(dev==='mac'||dev==='windows'){try{localStorage.setItem('nidaPlat',plat)}catch(e){}} /* shared with the tutor */
-    const m=window.NIDA&&window.NIDA[plat];if(m){for(const k in KMP)delete KMP[k];Object.assign(KMP,m)}
-    mode='abc';shift=0;altOn=0;moreOn=false;buildKb();layout();paintBars()}
+  else if(t.id==='sDev')setDev(t.value);
   else if(t.id==='sKeys'){S.keys=t.value;applyLook()}
   else if(t.id==='sPred'){S.pred=t.checked;renderPreds()}
   else if(t.id==='sCap'){S.autoCap=t.checked;if(!S.autoCap&&shift===1){shift=0;paintShift()}}
@@ -2172,7 +2201,7 @@ function gameSize(){
   g.dpr=Math.min(2,window.devicePixelRatio||1);g.W=w;g.H=h;g.cv.width=Math.round(w*g.dpr);g.cv.height=Math.round(h*g.dpr);
   g.s=gClamp(h/22.4,6,17);g.gy=h-Math.max(8,g.s*.7);g.ax=g.ax>0&&g.ax<w?g.ax:w/2;
   gPadR(g);g.sp=h*(.1+.011*g.wave)*.8*.7*.75*gSpd();
-  g.fs=Math.round(gClamp((S.size||18)*1.3,18,28));g.font='600 '+Math.round(g.fs*(S.kidmode==='young'?1.35:1))+'px "Noto Serif Khmer","Noto Serif",Georgia,serif'; /* the falling words in Noto Serif Khmer: big letters for young kids, the usual size for everyone else */
+  g.fs=Math.round(gClamp((S.size||18)*1.3,18,28)*deskK());g.font='600 '+Math.round(g.fs*(S.kidmode==='young'?1.35:1))+'px "Noto Serif Khmer","Noto Serif",Georgia,serif'; /* the falling words in Noto Serif Khmer: big letters for young kids, the usual size for everyone else */
   g.row1=Math.round(g.fs*.6)+7;g.row2=g.row1+Math.round(g.fs*.6);g.row3=g.row2+Math.round(g.fs*.6);g.barH=g.row3+Math.round(g.fs*.36); /* 20% thinner than before */ /* the top bar's three rows */
   g.ink0=getComputedStyle(device).getPropertyValue('--ink').trim()||'#26211d';gApplyTheme();
   if(!g.aim.x){g.aim.x=g.ax+g.s*6;g.aim.y=g.gy-g.s*5}
