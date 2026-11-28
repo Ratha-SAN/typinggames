@@ -441,11 +441,12 @@ function splat(x,y,great){var now=performance.now();
   if(great)fx.push({kind:"seal",x:x,y:y,seed:Math.random()*1e4,t0:now,life:.5})}
 function say(text,col,size,x,y){var g=G&&W?geo():null;fx=fx.filter(function(f){return f.kind!=="word"});fx.push({kind:"word",text:text,col:col,size:size,x:x||W/2,y:y||(g?g.hitY-g.r*3.2:H/2),t0:performance.now(),life:1.1})}
 
-var kin=$("kin"),composing=false;
-kin.addEventListener("compositionstart",function(){composing=true});
+var kin=$("kin"),composing=false,seen=0;
+// some phone keyboards hold a letter as "composing" until the next key; count it as soon as it appears, not when it is committed
+kin.addEventListener("compositionstart",function(){composing=true;seen=0});
 kin.addEventListener("compositionend",function(){composing=false;flush()});
-kin.addEventListener("input",function(){if(!composing)flush()});
-function flush(){var v=kin.value;kin.value="";Array.from(v).forEach(press)}
+kin.addEventListener("input",flush);
+function flush(){var a=Array.from(kin.value),n=a.slice(seen);if(composing)seen=a.length;else{kin.value="";seen=0}n.forEach(press)}
 // a computer without a Khmer layout: map physical keys through the NiDA layout so the game still works
 kin.addEventListener("keydown",function(e){
   if(desk)flash(e.code);
