@@ -111,7 +111,7 @@ body.vkmode:not(.desk) .vrow{gap:1px;margin-top:1px} /* keys almost touching, li
 body.vkmode:not(.desk) #vkb{padding-left:1px;padding-right:1px}
 body.vkmode:not(.desk) .k::before{transform:none!important} /* no tilt, so neighbours never overlap */
 body.vkmode:not(.desk) .k{height:clamp(36.6px,5.4vh,44px)} /* 10% shorter keyboard */
-body.vkmode:not(.desk) .k::before{border-width:1.6px;border-radius:7px 9px 6px 10px/9px 6px 10px 7px}
+body.vkmode:not(.desk) .k::before{border-width:1px 1.8px 2.1px 1px;border-radius:7px 9px 6px 10px/9px 6px 10px 7px}
 body.vkmode:not(.desk) .k b,body.vkmode:not(.desk) .k u{position:relative;font-weight:600;font-size:clamp(1rem,5vw,1.3rem);text-decoration:none}
 body.vkmode:not(.desk) .k u{display:none}
 body.vkmode:not(.desk) #vkb.sh .k:not(.mod) b{display:none}
@@ -120,7 +120,7 @@ body.vkmode:not(.desk) .k.mod b{font-family:"Noto Serif Khmer",var(--font);font-
 body.vkmode:not(.desk) .k[data-c=ShiftLeft] b,body.vkmode:not(.desk) .k[data-c=Backspace] b{font-size:1.3rem}
 /* the bubble over a pressed key, as on a phone keyboard */
 #kpop{position:fixed;z-index:5;display:none;min-width:44px;padding:6px 8px 10px;text-align:center;font:600 2rem/1.3 "Noto Serif Khmer",serif;color:var(--ink);pointer-events:none;transform:translateX(-50%)}
-#kpop::before{content:"";position:absolute;inset:0;border:2.4px solid var(--ink);border-radius:12px 15px 11px 16px/14px 11px 16px 12px;background:var(--paper);z-index:-1}
+#kpop::before{content:"";position:absolute;inset:0;border:solid var(--ink);border-width:1.4px 2.6px 3px 1.4px;border-top-color:rgba(29,26,23,.5);border-left-color:rgba(29,26,23,.5);border-radius:12px 15px 11px 16px/14px 11px 16px 12px;background:var(--paper);z-index:-1}
 #kpop.on{display:block}
 body.desk #modeVk{display:none}
 .vbar{display:flex;gap:6px;justify-content:flex-end}
@@ -136,11 +136,30 @@ body.desk #modeVk{display:none}
 .k.mod b{font-family:var(--font);font-size:.78rem;color:var(--ink2)}
 .k.tgt::before{border:3.4px solid var(--seal);animation:tgt 1s ease-in-out infinite}
 .k.tgt b,.k.tgt i{color:var(--seal)}
-.k.hit::before,.k.on::before{background:var(--ink)}
+.k.on::before{background:var(--ink)}
 .k.hit b,.k.hit i,.k.on b{color:var(--paper)}
 #vkb.sh .k:not(.mod) b{opacity:.35;font-size:.95rem}
 #vkb.sh .k i{font-size:1.15rem;font-weight:600;color:var(--ink);top:auto;left:auto;position:relative;margin-right:4px}
 @keyframes tgt{50%{transform:scale(1.06) rotate(-1deg)}}
+/* ---- the keyboard as a mounted scroll: brushed paper tiles, consonants in full ink, everything else in grey ---- */
+#vkb{position:relative;background:rgba(235,226,204,.88)}
+#vkb::before{content:"";position:absolute;left:0;right:0;top:-4px;height:9px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 9' preserveAspectRatio='none'%3E%3Cpath d='M2 5C90 2 220 7 398 3' stroke='%231d1a17' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Cpath d='M14 7C130 5 270 8 388 6' stroke='%231d1a17' stroke-width='1.2' fill='none' opacity='.35'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+/* a brush outline: heavy on the bottom-right, fading at the top-left, with a soft wash inside like pressed paper */
+.k::before{border-style:solid;border-width:1.2px 2.2px 2.6px 1.2px;border-color:rgba(29,26,23,.5) var(--ink) var(--ink) rgba(29,26,23,.5);
+  background:radial-gradient(ellipse at 38% 30%,rgba(255,253,246,.9),rgba(243,236,220,.6) 72%)}
+.k b,.k u,.k i,.k.mod b{color:rgba(29,26,23,.36)}
+.k.cb b,.k.cs u,.k.cs i,.k.mod.cb b{color:var(--ink)}
+.k:not(.cb):not(.cs)::before{border-color:rgba(29,26,23,.2) rgba(29,26,23,.4) rgba(29,26,23,.4) rgba(29,26,23,.2)}
+/* the next key: red outline plus a small seal stamp in the corner */
+.k.tgt::before{border:3px solid var(--seal)}
+.k.tgt b,.k.tgt u,.k.tgt i{color:var(--seal)}
+.k.tgt::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;background:var(--seal);border-radius:1px 2px 1px 2px;transform:rotate(-8deg);z-index:1}
+/* pressing: an ink blot spreads into the key and fades */
+.k em{position:absolute;inset:3px;border-radius:40% 60% 55% 45%/55% 45% 60% 40%;background:var(--ink);opacity:0;transform:scale(.2);pointer-events:none}
+.k.hit em{animation:blot .22s ease-out}
+.k.hit b,.k.hit u,.k.hit i,.k.on b{color:var(--paper)}
+@keyframes blot{0%{opacity:.85;transform:scale(.25)}55%{opacity:.75;transform:scale(1)}100%{opacity:0;transform:scale(1.02)}}
+@media (prefers-reduced-motion:reduce){.k.hit em{animation:none}}
 @media (prefers-reduced-motion:reduce){#mascot .bob{animation:none!important}}
 #mascot .bob{animation:bob 2.4s ease-in-out infinite;transform-origin:50% 90%}
 @keyframes bob{50%{transform:translateY(-4px) rotate(-1.5deg)}}
@@ -578,14 +597,17 @@ function renderKb(){
   var L=lay();
   vkeys.innerHTML=(desk?ROWS.concat(LOW[plat]):PROWS).map(function(r){return '<div class="vrow">'+r.split(" ").map(function(s){
     var p=s.split(":"),c=p[0],k=L[c],st=' style="flex:'+(p[1]||1)+' 1 0"';
-    if(!k)return '<button type="button" tabindex="-1" class="k mod" data-c="'+c+'"'+st+'><b>'+((desk?MODS[plat]:PMODS)[c]||"")+'</b></button>';
+    if(!k)return '<button type="button" tabindex="-1" class="k mod'+(/Shift/.test(c)?' cb':'')+'" data-c="'+c+'"'+st+'><em></em><b>'+((desk?MODS[plat]:PMODS)[c]||"")+'</b></button>';
     // computer: Shift glyph small in the corner; phone: the Shift glyph replaces the base one while ⇧ is on
-    return '<button type="button" tabindex="-1" class="k" data-c="'+c+'"'+st+'><s class="w"></s>'+(desk?'<i>'+esc(kfmt(k[1]))+'</i>':'')+'<b>'+esc(kfmt(k[0]))+'</b>'+(desk?'':'<u>'+esc(kfmt(k[1]))+'</u>')+'</button>'}).join("")+'</div>'}).join("");
+    // cb / cs: the base / Shift glyph is a consonant, drawn in full ink; everything else stays grey
+    var cl=(ALL.indexOf(k[0])>=0?' cb':'')+(ALL.indexOf(k[1])>=0?' cs':'');
+    return '<button type="button" tabindex="-1" class="k'+cl+'" data-c="'+c+'"'+st+'><s class="w"></s><em></em>'+(desk?'<i>'+esc(kfmt(k[1]))+'</i>':'')+'<b>'+esc(kfmt(k[0]))+'</b>'+(desk?'':'<u>'+esc(kfmt(k[1]))+'</u>')+'</button>'}).join("")+'</div>'}).join("");
   $("platWin").setAttribute("aria-pressed",plat==="windows");$("platMac").setAttribute("aria-pressed",plat==="mac");cueKey="";setLatch(false);cues();
 }
 function kels(c){return vkeys.querySelectorAll('[data-c="'+c+'"]')}
 function setLatch(on){latch=on;$("vkb").classList.toggle("sh",on);["ShiftLeft","ShiftRight"].forEach(function(c){Array.prototype.forEach.call(kels(c),function(el){el.classList.toggle("on",on)})})}
-function flash(c){Array.prototype.forEach.call(kels(c),function(el){el.classList.add("hit");setTimeout(function(){el.classList.remove("hit")},160)})}
+function flash(c){Array.prototype.forEach.call(kels(c),function(el){el.classList.remove("hit");void el.offsetWidth;el.classList.add("hit"); // restart the blot on a quick repeat
+  clearTimeout(el.hitT);el.hitT=setTimeout(function(){el.classList.remove("hit")},230)})}
 // teaching cues: washes on this song's keys, a red seal ring on the next key (and Shift); touched only when the target changes
 function cues(){
   if(!desk&&md()!=="vk")return;var f=G&&!G.over?frontNote():null,key=G?plat+G.letters.join("")+"|"+(f?f.ch:""):"";
