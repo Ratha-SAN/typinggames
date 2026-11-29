@@ -772,7 +772,7 @@ const IC={
 const LS='lamplight.v1';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function defaults(){const id=uid();return{docs:[{id,text:'',t:Date.now()}],cur:id,goal:3000,unit:'chars',sound:true,bell:true,lamp:true,focus:false,
-  noErase:false,autoCap:true,pred:true,keys:'ivory',osk:true,size:coarse?22:24,lang:'km',face:'type',faceV:3,ink:'black',paper:'ivory',collapsed:false}}
+  noErase:false,autoCap:true,pred:true,keys:'pen',flat:true,osk:true,size:coarse?22:24,lang:'km',face:'type',faceV:3,ink:'black',paper:'ivory',collapsed:false}}
 let S=defaults();
 try{const j=JSON.parse(localStorage.getItem(LS));if(j&&Array.isArray(j.docs)&&j.docs.length){if(j.faceV!==3){j.face='type';j.faceV=3}S=Object.assign(S,j)}}catch(e){}
 if(S.sizeV!==2){if(S.size===18||S.size===20)S.size+=4;S.sizeV=2} /* the old default type size grows with the new default */
@@ -785,7 +785,7 @@ const doc=()=>S.docs.find(d=>d.id===S.cur)||S.docs[0];
 /* a computer with a real keyboard starts without the phone keys, until someone turns them on themselves */
 if(!coarse&&!S.oskChosen)S.osk=true;
 /* a computer (mouse and real keyboard) starts on the ballpoint keys in straight rows, once; the player can change both in game settings */
-if(!S.deskLook&&matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches){if(!S.kidmode||S.kidmode==='off')S.keys='pen';S.flat=true;S.deskLook=1}
+if(!S.penLook){if(!S.kidmode||S.kidmode==='off')S.keys='pen';S.flat=true;S.penLook=1;S.deskLook=1}
 /* every start opens on a blank page; earlier pages stay in the Pages list. Not saved until something is typed,
    so an untouched blank page never outranks a newer copy in Telegram's cloud. */
 function freshPage(){const c=doc();if(c&&c.text){const n={id:uid(),text:'',t:Date.now()};S.docs.push(n);S.cur=n.id}
@@ -1702,7 +1702,7 @@ tools.addEventListener('click',e=>{
   else if(id==='kid'){ /* off → young kids → older kids → off; the grown-up look comes back when it is turned off */
     const nx=S.kidmode==='young'?'older':S.kidmode==='older'?'off':'young';
     if(!S.kidmode||S.kidmode==='off')S.kidPrev={keys:S.keys,gtheme:S.gtheme||'pen'};
-    S.kidmode=nx;if(nx==='young'){S.keys='kid';S.gtheme='kid'}else if(nx==='older'){S.keys='teen';S.gtheme='pen'}else{const pv=S.kidPrev||{};S.keys=pv.keys||'ivory';S.gtheme=pv.gtheme||'pen';S.kidPrev=null}
+    S.kidmode=nx;if(nx==='young'){S.keys='kid';S.gtheme='kid'}else if(nx==='older'){S.keys='teen';S.gtheme='pen'}else{const pv=S.kidPrev||{};S.keys=pv.keys||'pen';S.gtheme=pv.gtheme||'pen';S.kidPrev=null}
     applyLook();save();closePanel();toast(nx==='young'?'ក្មេងតូច · Young kids':nx==='older'?'ក្មេងធំ · Older kids':'ក្មេង · Kids mode off');
     /* the mode changes the game too, not just the look: young kids get the kid lessons, older kids play, off goes back to the lessons */
     if(G)exitGame();$('gmenu').hidden=true;device.classList.remove('menuon');setGameMode(nx==='young'?'young':nx==='older'?'older':'learn');
@@ -3073,7 +3073,7 @@ $('gcv').addEventListener('click',e=>{if(G&&G.over){const m=G.btnMenu,r=$('gcv')
 function setGameMode(m){const kid=m==='young'?'young':m==='older'?'older':'off';
   if(kid!=='off'&&(!S.kidmode||S.kidmode==='off'))S.kidPrev={keys:S.keys,gtheme:S.gtheme||'pen'};
   if(kid==='young'){S.keys='kid';S.gtheme='kid'}else if(kid==='older'){S.keys='teen';S.gtheme='pen'}
-  else if(S.kidmode&&S.kidmode!=='off'){const pv=S.kidPrev||{};S.keys=pv.keys&&pv.keys!=='kid'&&pv.keys!=='teen'?pv.keys:'ivory';S.gtheme='pen';S.kidPrev=null}
+  else if(S.kidmode&&S.kidmode!=='off'){const pv=S.kidPrev||{};S.keys=pv.keys&&pv.keys!=='kid'&&pv.keys!=='teen'?pv.keys:'pen';S.gtheme='pen';S.kidPrev=null}
   else if(S.gtheme==='kid')S.gtheme='pen';
   S.kidmode=kid;applyLook();save();renderTools()}
 const signedIn=()=>{try{return localStorage.getItem('authOn')==='1'}catch(e){return false}};
