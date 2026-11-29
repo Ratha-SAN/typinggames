@@ -1161,7 +1161,7 @@ function handPath(G0,homes,tg){const {u,r,yH,yB,sh}=G0,f=n=>n.toFixed(1);
 /* where each finger is sent: the lit keys, plus a held shift or option on the other hand from the letter */
 function handTargets(){const tg={L:[],R:[]},fan=$('fan');if(!fan||!headPos)return tg;
   const ids=[...fan.querySelectorAll('.slug.hint')].map(e=>e.closest('.tbar').dataset.c);
-  const lh=(ids.map(fingOf).find(Boolean)||['R'])[0],opp=lh==='L'?'R':'L';
+  const lh=(ids.filter(i=>!/^fn:(shift|alt)/.test(i)).map(fingOf).find(Boolean)||['R'])[0],opp=lh==='L'?'R':'L';
   if((mods.shift||shift>0)&&!ids.some(i=>/^fn:shift/.test(i)))ids.push(opp==='L'?'fn:shift':'fn:shift2');
   if((mods.alt||altOn)&&!ids.some(i=>/^fn:alt/.test(i)))ids.push(dev!=='mac'||opp==='R'?'fn:alt2':'fn:alt');
   ids.forEach(id=>{const fg=fingOf(id),h=headPos[id];if(!fg||!h||tg[fg[0]][fg[1]])return;tg[fg[0]][fg[1]]=[h.x,h.y,h.wd,h.sh]});return tg} /* each target is the key: centre, width, height */
@@ -3032,6 +3032,7 @@ function gameHint(){
   fanHint(w.ch.slice(w.n).join(''));
 }
 /* light the typewriter key that types the start of rest, or the shift / number key that leads to it */
+const modKey=(L,id)=>{const lft=fullKb()&&(FING[id]||[])[0]==='L';return L===1?(lft?'fn:shift2':'fn:shift'):fullKb()&&(dev!=='mac'||lft)?'fn:alt2':'fn:alt'};
 function fanHint(rest){
   const fan=$('fan');if(!fan||!rest)return;fan.querySelectorAll('.slug.hint').forEach(e=>e.classList.remove('hint'));
   const lit=id=>{const e=barEl[id];if(e)e.firstElementChild.firstElementChild.classList.add('hint')};
@@ -3039,7 +3040,7 @@ function fanHint(rest){
   if(rest[0]==='\n'){lit('fn:enter');return}
   let best=null;
   for(const id in barEl){if(id.startsWith('fn:'))continue;const u=headChar(id);if(u&&rest.startsWith(u)&&(!best||u.length>best.u.length))best={id,u}}
-  if(best){lit(best.id);return}
+  if(best){lit(best.id);if(fullKb()&&barLayer()>0)lit(modKey(barLayer(),best.id));return} /* shift (or option) held: keep it lit beside the letter */
   /* the letter is on another layer: light the key that gets there */
   const has=L=>L.some(r=>r.some(k=>k&&rest.startsWith(k)));
   if(isPhone()){const km=S.lang==='km',P=km?kmL():{base:ENP.base,shift:[],num:ENP.num};
@@ -3048,8 +3049,7 @@ function fanHint(rest){
     if(km&&has(P.shift)&&barLayer()!==1){lit('fn:shift');return}
     if(barLayer()===1)lit('fn:shift');return}
   const M=barMap();
-  for(const id in M){const L=M[id].findIndex(u=>u&&rest.startsWith(u));if(L>0){const lft=fullKb()&&(FING[id]||[])[0]==='L'; /* the full keyboard: shift and option with the other hand */
-    lit(L===1?(lft?'fn:shift2':'fn:shift'):fullKb()&&(dev!=='mac'||lft)?'fn:alt2':'fn:alt');return}}
+  for(const id in M){const L=M[id].findIndex(u=>u&&rest.startsWith(u));if(L>0){lit(modKey(L,id));if(fullKb())lit(id);return}} /* the full keyboard lights the whole combination at once: shift (other hand) and the letter */
   if(barLayer()>0)lit(barLayer()===1?'fn:shift':'fn:alt');
 }
 /* speed up the game: 1×, 1.5×, 2×, 2.5×, 3× and back to 1× */
