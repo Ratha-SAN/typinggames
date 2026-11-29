@@ -955,11 +955,12 @@ const KROWS=[['Backquote','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6',
   ['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL','Semicolon','Quote'],
   ['KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Comma','Period','Slash']];
 /* ---------- which keyboard the heads copy: Mac, Windows PC, iPhone / iPad or Android ---------- */
-function detectDev(){const ua=navigator.userAgent||'',pf=navigator.platform||'';
-  if(/iPhone|iPad|iPod/.test(ua)||(pf==='MacIntel'&&navigator.maxTouchPoints>1))return 'ios';
-  if(/Android/.test(ua))return 'android';
-  if(/Mac/.test(pf||ua))return 'mac';return 'windows'}
-let dev=detectDev();try{const v=localStorage.getItem('twDevice');if(/^(mac|windows|ios|android)$/.test(v||''))dev=v}catch(e){}
+function detectDev(){const ua=navigator.userAgent||'',pf=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'';
+  if(/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(pf)&&navigator.maxTouchPoints>1))return 'ios'; /* an iPad says it is a Mac, but has touch */
+  if(/Android/.test(ua)||/Android/.test(pf))return 'android';
+  if(/Mac|macOS/.test(pf)||/Macintosh|Mac OS X/.test(ua))return 'mac';return 'windows'}
+/* the player's own choice (the toolbar switch) wins, but a phone keyboard saved on a computer, or a computer one on a phone, is ignored */
+let dev=detectDev();try{const v=localStorage.getItem('twDevice'),ph=x=>x==='ios'||x==='android';if(/^(mac|windows|ios|android)$/.test(v||'')&&ph(v)===ph(dev))dev=v}catch(e){}
 const isPhone=()=>dev==='ios'||dev==='android';
 /* a computer with a mouse: the type heads and falling words grow with a big screen (1 at 1280×800, up to 1.4) */
 const deskMQ=matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)');
@@ -998,10 +999,12 @@ function headChar(id){
   return (barMap()[id]||[])[barLayer()]||''}
 /* a computer in straight rows gets the whole keyboard: tab, caps, both shifts and the modifier row, sized like the real keys so every row ends flush (15 units) */
 const fullKb=()=>!isPhone()&&!!S.flat&&deskMQ.matches;
-const headRows=()=>fullKb()?[[...KROWS[0].map(c=>[c,1]),['fn:back',2]],[['fn:tab',1.5],...KROWS[1].map(c=>[c,c==='Backslash'?1.5:1])],
-  [['fn:caps',1.75],...KROWS[2].map(c=>[c,1]),['fn:enter',2.25]],[['fn:shift',2.25],...KROWS[3].map(c=>[c,1]),['fn:shift2',2.75]]]:isPhone()?phoneBase().map((r,ri)=>r.map((_,ci)=>['p'+ri+'_'+ci,1])):KROWS.map(r=>r.map(c=>[c,1]));
+const headRows=()=>fullKb()?(dev==='mac'? /* a Mac keyboard: 14.5 keys wide, delete and return narrower, both shifts the same */
+  [[...KROWS[0].map(c=>[c,1]),['fn:back',1.5]],[['fn:tab',1.5],...KROWS[1].map(c=>[c,1])],[['fn:caps',1.75],...KROWS[2].map(c=>[c,1]),['fn:enter',1.75]],[['fn:shift',2.25],...KROWS[3].map(c=>[c,1]),['fn:shift2',2.25]]]
+  :[[...KROWS[0].map(c=>[c,1]),['fn:back',2]],[['fn:tab',1.5],...KROWS[1].map(c=>[c,c==='Backslash'?1.5:1])],
+  [['fn:caps',1.75],...KROWS[2].map(c=>[c,1]),['fn:enter',2.25]],[['fn:shift',2.25],...KROWS[3].map(c=>[c,1]),['fn:shift2',2.75]]]):isPhone()?phoneBase().map((r,ri)=>r.map((_,ci)=>['p'+ri+'_'+ci,1])):KROWS.map(r=>r.map(c=>[c,1]));
 /* the machine's own keys: no option key on a phone, or for English on Windows; a phone has a 123 key instead */
-function fnItems(){if(fullKb())return dev==='mac'?[['fn:globe',1.25],['fn:ctrl',1.25],['fn:alt',1.25],['fn:cmd',1.5],['fn:space',7],['fn:cmd2',1.5],['fn:alt2',1.25]] /* Mac: the fn key carries the globe */
+function fnItems(){if(fullKb())return dev==='mac'?[['fn:globe',1],['fn:ctrl',1],['fn:alt',1],['fn:cmd',1.25],['fn:space',5],['fn:cmd2',1.25],['fn:alt2',1],['fn:left',1],['fn:updown',1],['fn:right',1]] /* Mac: fn with the globe, control, option, command, and the arrow keys at the end */
     :[['fn:ctrl',1.5],['fn:win',1.25],['fn:alt',1.25],['fn:space',7],['fn:alt2',1.25],['fn:globe',1.25],['fn:ctrl2',1.5]];
   const wide=isPhone()?1.6:1,a=[['fn:shift',wide]]; /* phones (Android and iPhone/iPad): a wider shift and return */if(isPhone())a.push(['fn:num',1]);else if(dev==='mac'||S.lang==='km')a.push(['fn:alt',1]);
   /* on a Khmer phone keyboard the full stop ។ (៕ with shift) sits beside the space bar, where NiDA keeps it on the main layer */
@@ -1182,10 +1185,10 @@ function paintBars(){
   for(const id in barEl){if(id.startsWith('fn:'))continue;const u=headChar(id),b=barEl[id].querySelector('b');b.textContent=u==='\u200b'?'ZW':/^\p{M}/u.test(u)?'◌'+u:u;
     const h=headHint(id);let i=b.parentNode.querySelector('i.hn');if(h&&!i){i=document.createElement('i');i.className='hn';i.setAttribute('aria-hidden','true');b.parentNode.appendChild(i)}
     if(i){i.textContent=h?(/^\p{M}/u.test(h)?'◌'+h:h):'';i.hidden=!h}}
-  const km=S.lang==='km',pn=isPhone()&&mode==='123',mac=dev==='mac',T={shift:pn?(moreOn?'123':'#+='):'⇧',shift2:'⇧',tab:mac?'⇥':'Tab',caps:mac?'⇪':'Caps',ctrl:mac?'⌃':'Ctrl',ctrl2:'Ctrl',cmd:'⌘',cmd2:'⌘',win:'⊞',alt:mac?'⌥':fullKb()?'Alt':'AltGr',alt2:mac?'⌥':'AltGr',num:mode==='123'?(km?'កខគ':'ABC'):(km?'១២៣':'123'),khan:barLayer()===1?'៕':'។',globe:km?'A':'ក',back:'⌫',enter:'↵',space:km?'ខ្មែរ':'English'};
+  const km=S.lang==='km',pn=isPhone()&&mode==='123',mac=dev==='mac',fk=fullKb()&&mac,T={shift:pn?(moreOn?'123':'#+='):fk?'shift':'⇧',shift2:fk?'shift':'⇧',tab:mac?'tab':'Tab',caps:mac?'caps lock':'Caps',left:'◀',right:'▶',updown:'▲▼',ctrl:mac?'⌃':'Ctrl',ctrl2:'Ctrl',cmd:'⌘',cmd2:'⌘',win:'⊞',alt:mac?'⌥':fullKb()?'Alt':'AltGr',alt2:mac?'⌥':'AltGr',num:mode==='123'?(km?'កខគ':'ABC'):(km?'១២៣':'123'),khan:barLayer()===1?'៕':'។',globe:km?'A':'ក',back:fk?'delete':'⌫',enter:fk?'return':'↵',space:km?'ខ្មែរ':'English'};
   for(const k in T){const e=barEl['fn:'+k];if(!e)continue;const sl=e.firstElementChild.firstElementChild,b=sl.firstElementChild;
     if(k==='globe'){if(!b.querySelector('svg'))b.innerHTML=svg(IC.globe);b.style.fontSize='';b.parentNode.setAttribute('aria-label',km?'Switch to English':'ប្តូរទៅភាសាខ្មែរ');continue} /* the language key is a globe, the same in both languages */
-    b.textContent=T[k];b.style.fontSize=T[k].length>2&&k!=='space'?'.56em':(k==='space'||k==='num'||(k==='shift'&&pn))?'.62em':''; /* AltGr, Ctrl, Caps: words on one-letter heads */ /* AltGr is five letters on a one-letter head */
+    b.textContent=T[k];b.style.fontSize=k==='updown'?'.34em':k==='left'||k==='right'?'.42em':T[k].length>2&&k!=='space'?'.56em':(k==='space'||k==='num'||(k==='shift'&&pn))?'.62em':''; /* AltGr, Ctrl, Caps: words on one-letter heads */ /* AltGr is five letters on a one-letter head */
     sl.classList.toggle('on',k==='shift'||k==='shift2'?(pn?moreOn:(shift>0||mods.shift)):k==='caps'?shift===2:k==='alt'||k==='alt2'?!!(altOn||mods.alt):k==='num'?mode==='123':false)}
   renderPreds();
 }
@@ -1436,7 +1439,7 @@ $('fan').addEventListener('pointerdown',e=>{
     else if(k==='shift2')press({dataset:{k:'shift'}});
     else if(k==='caps'){shift=shift===2?0:2;paintShift()}
     else if(k==='tab')insert('\t','space');
-    else if(/^(ctrl2?|cmd2?|win)$/.test(k)){} /* modifiers without a Khmer layer: they only press in */
+    else if(/^(ctrl2?|cmd2?|win|left|right|updown)$/.test(k)){} /* modifiers without a Khmer layer: they only press in */
     else if(k==='num'){moreOn=false;press({dataset:{k:mode==='123'?'abc':'123'}})}
     else if(k==='shift'&&isPhone()&&mode==='123'){moreOn=!moreOn;paintBars()}
     else if(k==='khan'){insert(barLayer()===1?'៕':'។');if(shift===1){shift=0;paintShift()}}
@@ -1601,7 +1604,7 @@ try{plat=localStorage.getItem('nidaPlat')||(/Mac|iPhone|iPad/.test(navigator.pla
 try{if(localStorage.getItem('twDevice'))plat=(dev==='mac'||dev==='ios')?'mac':'windows'}catch(e){}
 const KMP=Object.assign({},(window.NIDA&&window.NIDA[plat==='mac'?'mac':'windows'])||{});
 /* physical modifier and edit keys and the heads that show them */
-const FNCODE={ShiftLeft:'shift',ShiftRight:'shift2',Tab:'tab',CapsLock:'caps',Backspace:'back',Enter:'enter',Space:'space',ControlLeft:'ctrl',ControlRight:'ctrl2',AltLeft:'alt',AltRight:'alt2',MetaLeft:'cmd',MetaRight:'cmd2'};
+const FNCODE={ShiftLeft:'shift',ShiftRight:'shift2',Tab:'tab',CapsLock:'caps',Backspace:'back',Enter:'enter',Space:'space',ControlLeft:'ctrl',ControlRight:'ctrl2',AltLeft:'alt',AltRight:'alt2',MetaLeft:'cmd',MetaRight:'cmd2',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'updown',ArrowDown:'updown'};
 const KEYMAP={' ':'space','Enter':'enter','Backspace':'back','Shift':'shift'};
 addEventListener('keydown',e=>{
   if(e.key==='Escape'){closePanel();pages.hidden=true;if(!learnEl.hidden)learnEl.hidden=true;else if(D)exitDrill(true);focusTa();return}
