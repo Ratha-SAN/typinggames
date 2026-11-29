@@ -1018,7 +1018,7 @@ function buildBars(){
    fs=S.size||18,py=-40,
     RG=touch?(innerWidth>innerHeight?6:8):5,GAP=touch?2:3, /* a small clear space between neighbouring heads and between rows, so a thumb doesn't hit two */
     TMAX=(touch?68:62)*Math.PI/180,
-    lnd=(touch&&innerWidth>innerHeight),DY=Math.round(fs*(lnd?1.45:1.9))+(S.pred?(lnd?16:30):(lnd?4:14)); /* clear space under the paper for the floating words, and a gap even without them; */ /* the key set sits this far below the print line, in its own area under the paper's edge; the bars reach up to the line */
+    lnd=(touch&&innerWidth>innerHeight),DY=fullKb()?Math.round(fs*1.45)+(S.pred?12:4):Math.round(fs*(lnd?1.45:1.9))+(S.pred?(lnd?16:30):(lnd?4:14)); /* the full keyboard sits close under the paper, so the game gets the room */ /* clear space under the paper for the floating words, and a gap even without them; */ /* the key set sits this far below the print line, in its own area under the paper's edge; the bars reach up to the line */
   const half=touch?Math.min(W/2-.5,460):W/2-6; /* half the width the key set may fill; a phone layout on a wide window stops at 920px */
   const w0=fullKb()?Math.round(fs*1.15+4):Math.round(Math.max((letterW()||fs*.6)*1.3,fs*.72)+3) /* the full keyboard has square keys, whatever the page font (or whether it has loaded yet) */,h0=Math.round(fs*1.15+4);
   const rows=headRows().concat([fnItems()]);
@@ -1089,7 +1089,7 @@ function buildBars(){
   if(touch&&lay.ext>0){let sx=half/lay.ext;
     if(lnd)sx=Math.min(300/lay.ext,sx,Math.max(1,1.55*sh/Math.max(1,lay.out[0].wd))); /* on a wide, short screen keep the heads from stretching into flat slabs: they stay close to key-shaped and the set sits in the middle */lay.out.forEach(o=>{o.x*=sx;o.wd*=sx})}
   headPos={};lay.out.forEach(o=>headPos[o.id]={x:o.x,y:o.y,sh,wd:o.wd});
-  const {out,dB,b0}=lay;fanB=lay.maxY+(fullKb()&&S.hands!==false?(sh+RG)*1.2:0); /* room under the keys for the palms */fanSh=sh*.6;fanLnd=lnd;
+  const {out,dB,b0}=lay;fanB=lay.maxY+(fullKb()&&S.hands!==false?(sh+RG)*1.05:0); /* room under the keys for the palms */fanSh=sh*.6;fanLnd=lnd;
   /* the heads are drawn a little bigger than the slots they are laid out in, so the clear margin between keys shrinks while the keys themselves stay as large as before */
   const IH=touch?4:2,IW=touch?2.5:1.5;
   let h='';const segs=[],rests=[];
@@ -1164,7 +1164,7 @@ function handTargets(){const tg={L:[],R:[]},fan=$('fan');if(!fan||!headPos)retur
   ids.forEach(id=>{const fg=fingOf(id),h=headPos[id];if(!fg||!h||tg[fg[0]][fg[1]])return;tg[fg[0]][fg[1]]=[h.x,h.y,h.wd,h.sh]});return tg} /* each target is the key: centre, width, height */
 function handsSvg(){
   if(!fullKb()||S.hands===false)return '';const G0=handGeo();if(!G0)return '';
-  const {r,yB}=G0,f=n=>n.toFixed(1),y0=yB+r*.55,y1=yB+r*1.45; /* the palms fade out under the keys */
+  const {r,yB,sh}=G0,f=n=>n.toFixed(1),y1=yB+r*1.05+sh*.5+8,y0=y1-r*.7; /* the palms fade out where the key set ends, at the tool strip */
   return `<svg class="hands" width="1" height="1" aria-hidden="true"><defs><linearGradient id="hfade" gradientUnits="userSpaceOnUse" x1="0" y1="${f(y0)}" x2="0" y2="${f(y1)}"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`+
     `<mask id="hmask" maskUnits="userSpaceOnUse" x="-3000" y="-3000" width="6000" height="6000"><rect x="-3000" y="-3000" width="6000" height="${f(y0+3000)}" fill="#fff"/><rect x="-3000" y="${f(y0)}" width="6000" height="${f(y1-y0)}" fill="url(#hfade)"/></mask>`+
     `<filter id="hglow" filterUnits="userSpaceOnUse" x="-3000" y="-3000" width="6000" height="6000"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`+
