@@ -1602,6 +1602,8 @@ function pick(w){const e=ta.selectionStart,s=e-sgPrefix.length;ta.setRangeText(w
 let plat='windows';
 try{plat=localStorage.getItem('nidaPlat')||(/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)?'mac':'windows')}catch(e){}
 try{if(localStorage.getItem('twDevice'))plat=(dev==='mac'||dev==='ios')?'mac':'windows'}catch(e){}
+/* NiDA on a Mac: shift + / types ឯ (the shared map leaves it empty) */
+if(window.NIDA&&NIDA.mac&&NIDA.mac.Slash&&!NIDA.mac.Slash[1])NIDA.mac.Slash[1]='ឯ';
 const KMP=Object.assign({},(window.NIDA&&window.NIDA[plat==='mac'?'mac':'windows'])||{});
 /* physical modifier and edit keys and the heads that show them */
 const FNCODE={ShiftLeft:'shift',ShiftRight:'shift2',Tab:'tab',CapsLock:'caps',Backspace:'back',Enter:'enter',Space:'space',ControlLeft:'ctrl',ControlRight:'ctrl2',AltLeft:'alt',AltRight:'alt2',MetaLeft:'cmd',MetaRight:'cmd2',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'updown',ArrowDown:'updown'};
@@ -3049,7 +3051,8 @@ function fanHint(rest){
     if(km&&has(P.shift)&&barLayer()!==1){lit('fn:shift');return}
     if(barLayer()===1)lit('fn:shift');return}
   const M=barMap();
-  for(const id in M){const L=M[id].findIndex(u=>u&&rest.startsWith(u));if(L>0){lit(modKey(L,id));if(fullKb())lit(id);return}} /* the full keyboard lights the whole combination at once: shift (other hand) and the letter */
+  {let bk=null;for(const id in M){const L=M[id].findIndex(u=>u&&rest.startsWith(u));if(L>0&&(!bk||L<bk.L))bk={id,L}} /* the easiest way: shift before option (ឯ is shift + / on a Mac, not option + E) */
+  if(bk){lit(modKey(bk.L,bk.id));if(fullKb())lit(bk.id);return}} /* the full keyboard lights the whole combination at once: shift (other hand) and the letter */
   if(barLayer()>0)lit(barLayer()===1?'fn:shift':'fn:alt');
 }
 /* speed up the game: 1×, 1.5×, 2×, 2.5×, 3× and back to 1× */
