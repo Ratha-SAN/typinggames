@@ -3238,7 +3238,9 @@ function tgBoot(){
     });
   });
 }
-/* the Mini App keeps its Telegram link after visiting the tutor and coming back, so remember it for this session */
+/* inside Telegram (the URL carries #tgWebAppData=…): load Telegram's script and start the Mini App bits,
+   so Telegram is told the page is ready, opens it full height and shows its Back button */
+if(/tgWebAppData=/.test(location.hash+location.search)){const ts=document.createElement('script');ts.src='https://telegram.org/js/telegram-web-app.js';ts.onload=()=>{try{tgBoot()}catch(e){}};document.head.appendChild(ts)}
 /* ---------- InkBow on its own ----------
    This page is the game only. Whenever no game, lesson list or drill is showing, the start menu comes back,
    so there is no blank writing page behind it. (The Telegram Mini App and the writing page stay in the Typewriter.) */
