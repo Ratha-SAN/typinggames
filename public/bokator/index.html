@@ -82,6 +82,20 @@ h1,.status,.mv,.chip,.padlabel,.tools{font-family:"Silkscreen","Kantumruy Pro",m
   color:var(--mist);font-family:"Kantumruy Pro",var(--font-ui);font-size:clamp(16px,4.6vw,22px);letter-spacing:.02em;min-width:0;overflow:hidden;white-space:nowrap}
 .kbd.phone .kbar b{color:var(--gold);font-weight:600}
 .kbd.phone .key.wide::after{content:none!important}.kbd.phone .krow .key.wide{font-size:20px!important}.kbd.phone .key small{display:block!important}
+.pausem{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#0b0818b3;backdrop-filter:blur(3px);font-family:"Kantumruy Pro",var(--font-ui)}
+.pausem[hidden]{display:none}
+.pcard{width:min(340px,88%);max-height:92%;display:flex;flex-direction:column;background:#1a1533;border:1px solid #f2b54440;border-radius:16px;box-shadow:0 16px 40px #000b;padding:14px;overflow:hidden}
+.pcard h2{margin:0 0 10px;font-size:20px;color:var(--gold);display:flex;gap:8px;align-items:baseline}
+.pcard h2 small,.pmenu button small,.plist small{font-size:11px;color:var(--mist);font-weight:400}
+.pmenu{display:flex;flex-direction:column;gap:8px}.pmenu[hidden],.plist[hidden]{display:none}
+.pmenu button{appearance:none;border:1px solid #f2b54433;background:#241e45;color:var(--krama-white);border-radius:12px;padding:11px 14px;font:inherit;font-size:15px;text-align:left;display:flex;justify-content:space-between;align-items:center}
+.pmenu button.pbig{background:linear-gradient(#5a4516,#3b2c10);border-color:var(--gold);color:#ffe9a0}
+.plist{display:flex;flex-direction:column;min-height:0}
+.phead{display:flex;align-items:center;gap:8px}.phead h2{margin:0 0 8px}.phead button{appearance:none;border:0;background:#ffffff14;color:var(--krama-white);width:32px;height:32px;border-radius:50%;font-size:20px;margin-bottom:8px}
+.plist ul,.msheet .mlist{list-style:none;margin:0;padding:0;overflow:auto;display:flex;flex-direction:column;gap:1px;border-radius:12px;background:#0e0b1c}
+.plist li button,.msheet .mlist button{appearance:none;width:100%;border:0;background:#1f1a3c;color:var(--krama-white);padding:10px 12px;font:inherit;font-size:14px;text-align:left;display:flex;gap:12px;align-items:center}
+.plist li button b{color:var(--gold);min-width:18px;text-align:center}.plist li button span{display:flex;flex-direction:column}
+.plist li button:active,.msheet .mlist button:active{background:#3b2c10}
 /* the phone settings sheet */
 .msheet{display:none}
 body.sheet .msheet{display:flex;flex-direction:column;position:fixed;z-index:30;left:0;right:0;bottom:0;max-height:78%;background:#1a1533;border-top:1px solid #f2b54440;
@@ -136,7 +150,14 @@ body.sheet .msheet{display:flex;flex-direction:column;position:fixed;z-index:30;
   </header>
 
   <input id="nat" class="nat" type="text" lang="km" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type here with the phone keyboard">
-  <div class="stage"><canvas id="cv" width="1280" height="720" aria-label="Bokator fighter running and flipping to slice thrown Khmer words"></canvas></div>
+  <div class="stage"><div id="pausem" class="pausem" hidden><div class="pcard">
+    <div class="pmenu"><h2>ផ្អាក<small>Paused</small></h2>
+      <button type="button" data-a="resume" class="pbig">▶ លេងបន្ត<small>Resume</small></button>
+      <button type="button" data-a="replay">↻ លេងម្ដងទៀត<small>Replay</small></button>
+      <button type="button" data-a="lessons">☰ ជ្រើសមេរៀន<small>Choose a lesson</small></button>
+      <button type="button" data-a="settings">⚙ ការកំណត់<small>Settings</small></button></div>
+    <div class="plist" hidden><div class="phead"><button type="button" data-a="back" aria-label="Back">‹</button><h2>មេរៀន<small>Lessons</small></h2></div><ul></ul></div>
+  </div></div><canvas id="cv" width="1280" height="720" aria-label="Bokator fighter running and flipping to slice thrown Khmer words"></canvas></div>
 
   <div class="padrow">
     <div class="padlabel" id="padlabel">Type the gold-ringed word before it lands, on this NiDA keyboard or your own keyboard (Khmer or not: the keys map to NiDA).</div>
@@ -954,7 +975,7 @@ function active(){if(locked&&words.includes(locked)&&!locked.doomed)return locke
   return words.filter(w=>!w.doomed&&w.y<GROUND-20).sort((a,b)=>landIn(a)-landIn(b))[0]||null;}
 
 function typeUnit(u){
-  if(koT>0)return;const w=active();if(!w)return;
+  if(koT>0||PAUSED)return;const w=active();if(!w)return;
   F.idleFor=0;
   const need=w.u[w.pos],kk=ks(need);if(G.lesson&&!autoTyping){G.lk=(G.lk||0)+1;if(u!==need)G.lm=(G.lm||0)+1;}
   if(u===need){kk.n++;if(w.pos>0&&clock-lastKeyT<2.5){kk.t+=clock-lastKeyT;kk.c++;}   /* the wait before a word's first key is not typing time */lastKeyT=clock;if(G.mode==='trial'&&!autoTyping)G.tChars++;w.pos++;combo++;locked=w;const fin=w.pos>=w.u.length;streak=clock-lastOk<.45?streak+1:1;lastOk=clock;
@@ -1423,7 +1444,7 @@ let last=performance.now(),autoT=0,lastDt=0;
 const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 function tick(now){let dt=Math.min(.05,(now-last)/1000);last=now;lastDt=dt;
   if(stop>0){stop-=dt;dt=0;}
-  const sp=$('slow').checked?.3:1;dt*=sp;updateFx(dt);
+  const sp=$('slow').checked?.3:1;dt*=sp;if(PAUSED)dt=0;updateFx(dt);   /* paused: the world stands still */
   const c=meta.clips[F.clip];F.t+=dt*F.speed;clock+=dt;const ft=F.t*fpsOf(F.clip);label.age+=dt;
   // movement stays on the ground; only the jump kick lifts him
   if(F.mode==='dash'){const w=F.atk&&F.atk.w;if(!w||!words.includes(w))nextAttack();else{const pl=plan(w);F.atk.standX=pl.sx;const d=pl.sx-F.x;if(Math.abs(d)>8)F.face=Math.sign(d);F.x+=Math.sign(d)*Math.min(Math.abs(d),RUNV*dt);if(Math.abs(d)<=6){F.momentum='run';startStrike();}}}
@@ -1572,14 +1593,34 @@ function fitView(){if(!isMobile()){setView(1280,720);return;}const r=$('cv').par
   const Z=1.25;   /* phones see 20% smaller: a wider look at the scene */
   const a=r.height/r.width;if(a>=.75)setView(720*Z,Math.min(2800,720*Z*a));else{const h=Math.max(560*Z,1280*Z*a);setView(h/a,h);}}   /* never stretch: the width follows the screen's shape */
 function appHeight(){const vv=window.visualViewport;document.documentElement.style.setProperty('--app-h',Math.round(vv?vv.height:innerHeight)+'px');if(isMobile())scrollTo(0,0);}
-let fitT=0;const refit=()=>{appHeight();clearTimeout(fitT);fitT=setTimeout(fitView,120);};
+let fitT=0,fitT2=0,lastOri=null;
+/* on a turn of the phone: drop a balloon left from the old layout, rebuild the keys for the new size, and measure again once
+   the phone has settled (iOS reports the new size in steps) */
+const refit=()=>{appHeight();clearTimeout(fitT);clearTimeout(fitT2);if(typeof kpop!=='undefined')kpop.classList.remove('on');
+  const ori=innerWidth>innerHeight?'land':'port';if(ori!==lastOri){const first=lastOri===null;lastOri=ori;if(!first&&pad){shiftOn=false;buildKbd();}if(KBM!=='phone')nat.blur();}
+  fitT=setTimeout(()=>{appHeight();fitView();},120);fitT2=setTimeout(()=>{appHeight();fitView();},500);};
 addEventListener('resize',refit);addEventListener('orientationchange',refit);if(window.visualViewport)visualViewport.addEventListener('resize',refit);appHeight();
 /* keyboard: this game's own (the same layout as the phone's built-in one) or the phone's own keyboard through a hidden text box */
 const nat=$('nat');let KBM='own';try{KBM=localStorage.getItem('bk_kbm')||'own';}catch(e){}
 function setKbm(m){KBM=m;try{localStorage.setItem('bk_kbm',m);}catch(e){}document.body.classList.toggle('native',m==='phone');$('kbmode').textContent=m==='phone'?'⌨':'📱';
   $('kbmode').setAttribute('aria-label',m==='phone'?'Use the game keyboard':'Use the phone keyboard');if(m==='phone')nat.focus();else nat.blur();refit();}
 $('kbmode').addEventListener('click',()=>setKbm(KBM==='phone'?'own':'phone'));
-$('cv').addEventListener('pointerdown',()=>{if(KBM==='phone')nat.focus();});
+/* pause: a tap on the game (on a phone) or Esc pauses; opening the settings pauses too. The pause menu offers resume,
+   replay (the same level, lesson or training mode from its start), the lesson list, and the settings */
+let PAUSED=false,pauseAt=0;
+function setPaused(on){PAUSED=on;if(on)pauseAt=performance.now();document.body.classList.toggle('paused',on);if(on){showPause('menu');nat.blur();}else{$('pausem').hidden=true;if(KBM==='phone')nat.focus();}}
+function showPause(view){const m=$('pausem');m.hidden=false;m.querySelector('.pmenu').hidden=view!=='menu';m.querySelector('.plist').hidden=view!=='list';if(view==='list')fillLessons();}
+function replay(){hp=HP_MAX;koT=0;const v=G.mode?'m'+G.mode:G.phase==='learn'||G.phase==='learnbreak'?(G.lesson?'s'+G.lesson:'r'+(G.row||0)):(G.phase==='boss'?'b':'l')+level;go(v);}
+function go(v){setPaused(false);closeSheet(true);const j=$('jump');j.value=v;j.dispatchEvent(new Event('change'));}
+function fillLessons(){const L=$('pausem').querySelector('.plist ul');
+  L.innerHTML=LESSONS.map((l,i)=>`<li><button type="button" data-go="s${i+1}"><b>${KD(i+1)}</b><span>${l.n}<small>${(lessonKeys(i+1)||[]).map(show).join(' ')}</small></span></button></li>`).join('')
+    +[0,1,2,3].map(r=>`<li><button type="button" data-go="r${r}"><b>·</b><span>ហាត់ជួរ ${KD(r+1)}<small>${['ជួរលេខ','ជួរលើ','ជួរកណ្ដាល','ជួរក្រោម'][r]}</small></span></button></li>`).join('');}
+{const m=$('pausem');
+  m.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||performance.now()-pauseAt<450)return;const a=b.dataset.a;   /* the tap that paused also sends a click: it must not press the button that appears under it */
+    if(a==='resume')setPaused(false);else if(a==='replay')replay();else if(a==='lessons')showPause('list');else if(a==='back')showPause('menu');
+    else if(a==='settings'){$('gear').click();}else if(b.dataset.go)go(b.dataset.go);});}
+$('cv').addEventListener('pointerdown',()=>{if(isMobile()&&!PAUSED)setPaused(true);});
+addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();if(document.body.classList.contains('sheet'))closeSheet();else setPaused(!PAUSED);}});
 let natSeen='';   /* text already fed from the box; composing keyboards grow it a character at a time */
 nat.addEventListener('input',e=>{const v=nat.value;if(v.startsWith(natSeen)){const add=v.slice(natSeen.length);if(add)feed(add);}natSeen=v;if(!e.isComposing){nat.value='';natSeen='';}});
 nat.addEventListener('compositionend',()=>{nat.value='';natSeen='';});
@@ -1591,7 +1632,7 @@ function buildSheet(){const sh=document.createElement('div');sh.id='msheet';sh.c
   const seg=(id,t,en,lab)=>`<section><h3>${t}<small>${en}</small></h3><div class="seg" data-for="${id}">${[...$(id).options].map(o=>`<button type="button" data-v="${o.value}">${lab[o.value]||o.text}</button>`).join('')}</div></section>`;
   const sw=(id,t,en)=>`<label class="sw"><span>${t}<small>${en}</small></span><button type="button" role="switch" data-for="${id}"></button></label>`;
   sh.innerHTML=`<div class="grab"></div><div class="mhead"><h2>ការកំណត់</h2><button type="button" class="mclose" aria-label="Close">✕</button></div><div class="mbody">
-    ${grp('ហ្វឹកហាត់','Training',v=>v[0]==='m')}${grp('កម្រិត និងមេទ័ព','Levels and bosses',v=>v[0]==='l'||v[0]==='b')}${grp('មេរៀន','Lessons',v=>v[0]==='s'||v[0]==='r')}
+    ${grp('ហ្វឹកហាត់','Training',v=>v[0]==='m')}${grp('កម្រិត និងមេទ័ព','Levels and bosses',v=>v[0]==='l'||v[0]==='b')}<section><h3>មេរៀន<small>Lessons</small></h3><ul class="mlist">${opts.filter(o=>/^[sr]/.test(o.value)).map(o=>`<li><button type="button" data-go="${o.value}">${goName(o.value)}</button></li>`).join('')}</ul></section>
     ${seg('dev','ក្ដារចុច','Keyboard',{mac:'Mac',windows:'PC',ios:'iPhone',android:'Android'})}
     ${seg('pxs','រូបភាព','Look',{1:'រលោង',4:'ភីកសែល',6:'ក្រាស់',8:'៨ប៊ីត'})}
     <section class="sws">${sw('sfx','សំឡេង','Sound')}${sw('mus','តន្ត្រី','Music')}${sw('hint','បង្ហាញគ្រាប់ចុចបន្ទាប់','Show next key')}${sw('blind','លាក់អក្សរលើគ្រាប់ចុច','Blank keys')}${sw('slow','យឺត','Slow motion')}${sw('autoT','លេងស្វ័យប្រវត្តិ','Auto demo')}</section></div>`;
@@ -1600,13 +1641,13 @@ function buildSheet(){const sh=document.createElement('div');sh.id='msheet';sh.c
     sh.querySelectorAll('[role=switch]').forEach(b=>b.setAttribute('aria-checked',$(b.dataset.for).checked));};
   sh.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
     if(t.classList.contains('mclose')){closeSheet();return;}
-    if(t.dataset.go){const j=$('jump');j.value=t.dataset.go;j.dispatchEvent(new Event('change'));closeSheet();return;}
+    if(t.dataset.go){go(t.dataset.go);return;}
     if(t.dataset.v){const sel=$(t.parentElement.dataset.for);sel.value=t.dataset.v;sel.dispatchEvent(new Event('change'));paint();return;}
     if(t.getAttribute('role')==='switch'){$(t.dataset.for).click();paint();}});
   sh._paint=paint;return sh;}
 function goName(v){const n=+v.slice(1);return v[0]==='m'?MODEN[v.slice(1)]:v[0]==='l'?'កម្រិត '+KD(n):v[0]==='b'?KM[BOSSES[n-1]]:v[0]==='s'?KD(n)+' · '+LESSONS[n-1].n:'ជួរ '+KD(n+1);}
-let SHEET=null;function closeSheet(){document.body.classList.remove('sheet');}
-$('gear').addEventListener('click',()=>{if(isMobile()){if(!SHEET)SHEET=buildSheet();SHEET._paint();document.body.classList.toggle('sheet');return;}
+let SHEET=null;function closeSheet(keep){const was=document.body.classList.contains('sheet');document.body.classList.remove('sheet');if(was&&!keep&&$('pausem').hidden)setPaused(false);}
+$('gear').addEventListener('click',()=>{if(isMobile()){if(!SHEET)SHEET=buildSheet();SHEET._paint();if(document.body.classList.contains('sheet')){closeSheet();return;}PAUSED=true;document.body.classList.add('paused','sheet');nat.blur();return;}
   document.documentElement.style.setProperty('--tools-b',Math.round(innerHeight-document.querySelector('header').getBoundingClientRect().top+6)+'px');document.body.classList.toggle('showtools');});
 $('jump').addEventListener('change',e=>{const v=e.target.value;if(!v)return;document.body.classList.remove('showtools');M=F.x;e.target.value='';words.length=0;balls.length=0;shots.length=0;queue.length=0;pfx.length=0;bossFx.length=0;cols.length=0;boss=null;D=null;lightR=0;
   PIL.length=0;G.lesson=0;

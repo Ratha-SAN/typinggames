@@ -97,5 +97,30 @@ const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'
     k.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,clientY:0}));return {on,txt,above,off:!p.classList.contains('on')};});
   check('key balloon shows the letter while held',pop.on&&pop.txt.length>0&&pop.above&&pop.off,pop);await ctx.close();}
 
+ /* 11: pause: a tap on the game pauses (the world stops, typing does nothing), the menu offers resume, replay and the
+     lesson list; opening the settings pauses and closing them resumes */
+ {const ctx=await b.newContext({...devices['iPhone 13']});const pg=await ctx.newPage();pg.on('pageerror',e=>errors.push(e.message));
+  await pg.goto('http://localhost:'+port+'/');await pg.waitForFunction(()=>window.__ev&&window.__ev('!!pad&&WORDS.length>0'));await pg.waitForTimeout(500);
+  await pg.tap('#cv');await pg.waitForTimeout(200);
+  const c0=JSON.parse(await ev(pg,'JSON.stringify({p:PAUSED,clock})'));await pg.waitForTimeout(600);const c1=JSON.parse(await ev(pg,'JSON.stringify({clock,menu:!document.getElementById("pausem").hidden})'));
+  check('tap pauses the game and shows the menu',c0.p&&c1.menu&&c1.clock===c0.clock,{...c0,c1});
+  await pg.waitForTimeout(400);await pg.click('#pausem [data-a="lessons"]');const n=await pg.locator('#pausem .plist li').count();
+  await pg.click('#pausem .plist [data-go="s2"]');await pg.waitForTimeout(300);
+  const L=JSON.parse(await ev(pg,'JSON.stringify({p:PAUSED,lesson:G.lesson,menu:!document.getElementById("pausem").hidden})'));
+  check('lesson list starts a lesson and resumes',n===12&&!L.p&&L.lesson===2&&!L.menu,{n,...L});
+  await pg.tap('#cv');await pg.waitForTimeout(500);await pg.click('#pausem [data-a="replay"]');await pg.waitForTimeout(300);
+  const R=JSON.parse(await ev(pg,'JSON.stringify({p:PAUSED,lesson:G.lesson,round:G.round})'));check('replay restarts the same lesson',!R.p&&R.lesson===2&&R.round===0,R);
+  await pg.click('#gear');await pg.waitForTimeout(200);const S1=JSON.parse(await ev(pg,'JSON.stringify(PAUSED)'));await pg.click('#msheet .mclose');await pg.waitForTimeout(200);
+  const S2=JSON.parse(await ev(pg,'JSON.stringify(PAUSED)'));check('settings pause, closing them resumes',S1===true&&S2===false,{S1,S2});await ctx.close();}
+
+ /* 12: turning the phone: the phone keys stay, fit the new screen, and a tap types */
+ {const ctx=await b.newContext({...devices['iPhone 13']});const pg=await ctx.newPage();pg.on('pageerror',e=>errors.push(e.message));
+  await pg.goto('http://localhost:'+port+'/');await pg.waitForFunction(()=>window.__ev&&window.__ev('!!pad&&WORDS.length>0'));
+  const res=[];for(const [w,h] of [[844,390],[390,664],[844,390]]){await pg.setViewportSize({width:w,height:h});await pg.waitForTimeout(700);
+    res.push(await pg.evaluate(()=>{const k=document.getElementById('kbd'),r=k.getBoundingClientRect(),c=document.getElementById('cv'),st=document.querySelector('.stage').getBoundingClientRect();
+      return {phone:k.classList.contains('phone'),fits:r.bottom<=innerHeight+1&&r.width<=innerWidth+1,aspect:Math.abs(c.height/c.width-st.height/st.width)<.02,balloon:document.querySelector('.kpop').classList.contains('on')};}));}
+  const typed=JSON.parse(await ev(pg,"(()=>{const w=active();if(!w)return JSON.stringify({none:1});const p0=w.pos;padFor='';renderPad();const nk=nextKey(w);if(nk.shift)keyEls.ShiftLeft.click();keyEls[nk.code].click();return JSON.stringify({moved:w.pos>p0||!words.includes(w)});})()"));
+  check('turning the phone keeps the phone keys and they still type',res.every(r=>r.phone&&r.fits&&r.aspect&&!r.balloon)&&typed.moved,{res,typed});await ctx.close();}
+
  check('no page errors',errors.length===0,errors.slice(0,3));
  await b.close();srv.close();fs.rmSync(ROOT,{recursive:true,force:true});const failed=results.filter(x=>!x).length;console.log(failed?failed+' FAILED':'ALL PASS');process.exit(failed?1:0);})();
