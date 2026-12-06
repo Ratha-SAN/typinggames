@@ -31,6 +31,7 @@ async function lesson(ctx) {
     /* 2. portrait is quicker than landscape: fall speed per screen height, and the gap between letters */
     const pr = await G(p, () => { const g = window.__inkbowGame(); return { sp: g.sp / g.H, iv: g.interval, ori: g.ori }; });
     /* 3. turning the phone: letters already falling change speed by the same factor */
+    await p.waitForFunction(() => window.__inkbowGame().words.some(w => !w.boss && !w.hit), null, { timeout: 5000 }).catch(() => {}); /* a letter must be in the air */
     const before = await G(p, () => { const g = window.__inkbowGame(); g.paused = true; return g.words.filter(w => !w.boss && !w.hit).map(w => w.vy); });
     await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(500);
     const ls = await G(p, () => { const g = window.__inkbowGame(); return { sp: g.sp / g.H, iv: g.interval, ori: g.ori, vy: g.words.filter(w => !w.boss && !w.hit).map(w => w.vy) }; });
