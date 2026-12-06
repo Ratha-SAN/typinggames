@@ -58,6 +58,23 @@ canvas{display:block;width:100%;height:100%;touch-action:manipulation;image-rend
 @media (max-width:620px){.krow{gap:3px}.kbd{gap:3px}.key{height:42px;font-size:18px;border-radius:4px}.key small{display:none}.krow .key.wide{font-size:0}.krow .key.wide::after{content:'⇧';font-size:18px}}
 h1,.status,.mv,.chip,.padlabel,.tools{font-family:"Silkscreen","Kantumruy Pro",monospace}
 .mv,.key,.stage,.chip{border-radius:0!important}
+/* phone keyboards (iPhone, Android): InkBow's shape — 12 keys across, a centred row of 10, a function row — in the game's
+   night colours: raised rounded keys of dusk violet, cream letters, a gold-and-krama-red ring on the key to press next */
+.kbd.phone{--kw:calc((100% - 11*var(--kg,4px))/12);gap:6px;padding:2px 0}
+.kbd.phone .krow{gap:var(--kg,4px);justify-content:center}
+.kbd.phone .krow .key{flex:0 0 var(--kw);max-width:none}
+.kbd.phone .key{border-radius:7px!important;background:linear-gradient(#2d2655,#201a40);border:1px solid #f2b5442b;box-shadow:0 2px 0 #08061a,inset 0 1px 0 #ffffff14;
+  color:var(--krama-white);font-family:"Kantumruy Pro",var(--font-ui);transition:transform .06s,box-shadow .06s}
+.kbd.phone .key::before{display:none}
+.kbd.phone .key:active{transform:translateY(2px);box-shadow:0 0 0 #08061a}
+.kbd.phone .key small{right:3px;top:2px;font-size:9px;color:#a59fc4b0}
+.kbd.phone .key[data-hint]{background:linear-gradient(#5a4516,#3b2c10);border:2px solid var(--krama-red);box-shadow:0 2px 0 #08061a,0 0 10px #f2b54466;color:#ffe9a0}
+.kbd.phone .key[data-on]{background:linear-gradient(#6a1d2a,#4a1420);border-color:#e0313b88}
+.kbd.phone .fnrow .key.wide{flex:0 0 calc(var(--kw)*1.6 + var(--kg,4px)*.6);font-size:20px;color:var(--gold)}
+.kbd.phone .kbar{flex:1 1 auto;display:flex;align-items:center;justify-content:center;border-radius:7px;background:#0e0b1ccc;border:1px solid #f2b54433;
+  color:var(--mist);font-family:"Kantumruy Pro",var(--font-ui);font-size:clamp(16px,4.6vw,22px);letter-spacing:.02em;min-width:0;overflow:hidden;white-space:nowrap}
+.kbd.phone .kbar b{color:var(--gold);font-weight:600}
+.kbd.phone .key.wide::after{content:none!important}.kbd.phone .krow .key.wide{font-size:20px!important}.kbd.phone .key small{display:block!important}
 /* phones and tablets: an app screen. The game fills everything from the top down to the toolbar; the toolbar sits on the
    keyboard (this game's own, or the phone's built-in one). Settings open above the toolbar from the gear */
 .gear,.nat{display:none}
@@ -70,13 +87,13 @@ h1,.status,.mv,.chip,.padlabel,.tools{font-family:"Silkscreen","Kantumruy Pro",m
   header .status{font-size:10.5px;gap:8px;margin-left:auto;white-space:nowrap}header .status span{white-space:nowrap}#auto{display:none}
   .gear{display:block;appearance:none;border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);background:var(--night);color:var(--gold);font-size:17px;width:38px;height:30px;padding:0;cursor:pointer;flex:none}
   .padrow:has(#kbd){order:3;flex:none;padding:4px 3px calc(4px + env(safe-area-inset-bottom,0px));background:var(--dusk)}
-  .kbd{gap:4px}.krow{gap:3px}.krow .key{max-width:none}.key{height:clamp(36px,6.4svh,52px);font-size:clamp(17px,5vw,24px)}
+  .kbd{gap:4px}.krow{gap:3px}.krow .key{max-width:none}.key{height:clamp(36px,6.4svh,52px);font-size:clamp(17px,5vw,24px)}.kbd.phone .kbar{height:clamp(36px,6.4svh,52px)}
   .tools{order:4;display:none}
   body.showtools .tools{display:flex;position:fixed;z-index:20;left:8px;right:8px;bottom:var(--tools-b,50%);max-height:60vh;overflow:auto;background:var(--dusk);border:1px solid #ffffff22;padding:12px;font-size:13px;gap:10px 16px}
   body.native .padrow:has(#kbd){display:none}
   .nat{display:block;position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;caret-color:transparent}
 }
-@media (pointer:coarse) and (orientation:landscape) and (max-height:540px){header .status{font-size:10px}.key{height:clamp(28px,8.5svh,40px);font-size:16px}.key small{display:none}}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:540px){header .status{font-size:10px}.key,.kbd.phone .kbar{height:clamp(26px,7svh,36px);font-size:16px}.kbd.phone{gap:3px}.key small{display:none}}
 .mv small{font-family:"Kantumruy Pro",sans-serif}
 </style>
 
@@ -1208,12 +1225,14 @@ let DEV=detectDev();try{const v=localStorage.getItem('bk_dev');if(/^(mac|windows
 let shiftOn=false,padFor='',layout=null,pad=null;const keyEls={};
 function buildKbd(){layout=NIDA[DEV==='windows'||DEV==='android'?'windows':'mac'];const k=$('kbd');k.innerHTML='';for(const c in keyEls)delete keyEls[c];
   if(PHONE_KB[DEV]){const P=PHONE_KB[DEV],map={},rows=P.base.map((r,ri)=>r.map((ch,ci)=>{const c='p'+ri+'_'+ci;map[c]=[ch,(P.shift[ri]||[])[ci]||''];return c;}));
-    rows[3]=['ShiftLeft',...rows[3],'ShiftRight'];pad={rows,map};}
+    rows.push(['ShiftLeft','BAR','ShiftRight']);pad={rows,map};}   /* InkBow's shape: 12, 12, 12 and 10 keys, then a function row */
   else pad={rows:ROWS,map:layout};
-  k.dataset.dev=DEV;k.setAttribute('aria-label',{mac:'Mac',windows:'PC',ios:'iPhone',android:'Android'}[DEV]+' Khmer keyboard');
+  k.dataset.dev=DEV;k.classList.toggle('phone',!!PHONE_KB[DEV]);k.setAttribute('aria-label',{mac:'Mac',windows:'PC',ios:'iPhone',android:'Android'}[DEV]+' Khmer keyboard');
   for(const row of pad.rows){const r=document.createElement('div');r.className='krow';
-    for(const code of row){const b=document.createElement('button');b.type='button';b.className='key';keyEls[code]=b;
-      if(code.startsWith('Shift')){b.classList.add('wide');b.textContent='⇧ Shift';b.setAttribute('aria-label','Shift');b.addEventListener('click',()=>{shiftOn=!shiftOn;paintKbd();padFor='';});}
+    if(PHONE_KB[DEV]&&row.length<12)r.classList.add(row.includes('BAR')?'fnrow':'short');
+    for(const code of row){if(code==='BAR'){const d=document.createElement('div');d.className='kbar';d.id='kbar';r.appendChild(d);continue;}   /* the word being typed, in place of a space bar */
+      const b=document.createElement('button');b.type='button';b.className='key';keyEls[code]=b;
+      if(code.startsWith('Shift')){b.classList.add('wide');b.textContent=PHONE_KB[DEV]?'⇧':'⇧ Shift';b.setAttribute('aria-label','Shift');b.addEventListener('click',()=>{shiftOn=!shiftOn;paintKbd();padFor='';});}
       else{b.addEventListener('click',()=>{const v=(pad.map[code]||['',''])[shiftOn?1:0];shiftOn=false;paintKbd();if(v)feed(v);});}
       r.appendChild(b);}
     k.appendChild(r);}
@@ -1227,6 +1246,7 @@ function nextKey(w){const need=w.u[w.pos];if(!need)return null;const ch=[...need
   return null;}
 function renderPad(){const w=active(),blind=$('blind').checked,fl=blind&&clock<(G.flashKey||0);$('kbd').classList.toggle('blind',blind);const key=(w?w.txt+':'+w.pos:'none')+':'+pending+':'+shiftOn+':'+$('hint').checked+blind+fl;if(key===padFor||!pad)return;padFor=key;
   for(const b of Object.values(keyEls)){b.removeAttribute('data-hint');b.removeAttribute('data-reveal');}
+  const kb=$('kbar');if(kb){if(w){const d=w.u.slice(0,w.pos).join(''),r=w.u.slice(w.pos).join('');kb.innerHTML=`<b>${d}</b>${r}`;}else kb.textContent='…';}
   if(!w){$('padlabel').textContent='Waiting for the next word…';return;}
   $('padlabel').textContent=`Type ${w.txt}: letter ${w.pos+1} of ${w.u.length}`;
   if(($('hint').checked&&!blind)||fl){const nk=nextKey(w);if(nk){keyEls[nk.code]?.setAttribute('data-hint','');keyEls[nk.code]?.setAttribute('data-reveal','');if(nk.shift&&!shiftOn){keyEls.ShiftLeft.setAttribute('data-hint','');keyEls.ShiftRight.setAttribute('data-hint','');}}}}
@@ -1484,7 +1504,7 @@ $('dev').value=DEV;$('dev').addEventListener('change',e=>{DEV=e.target.value;try
 /* phones: the game fills the screen from the top down to the toolbar; portrait gets a tall view, landscape a wide one */
 const isMobile=()=>matchMedia('(pointer:coarse),(max-width:760px)').matches;
 function fitView(){if(!isMobile()){setView(1280,720);return;}const r=$('cv').parentElement.getBoundingClientRect();if(r.width<50||r.height<50)return;
-  const a=r.height/r.width;if(a>=.75)setView(720,Math.min(2200,720*a));else{const h=Math.max(560,1280*a);setView(Math.min(2600,h/a),h);}}
+  const a=r.height/r.width;if(a>=.75)setView(720,Math.min(2200,720*a));else{const h=Math.max(560,1280*a);setView(h/a,h);}}   /* never stretch: the width follows the screen's shape */
 function appHeight(){const vv=window.visualViewport;document.documentElement.style.setProperty('--app-h',Math.round(vv?vv.height:innerHeight)+'px');if(isMobile())scrollTo(0,0);}
 let fitT=0;const refit=()=>{appHeight();clearTimeout(fitT);fitT=setTimeout(fitView,120);};
 addEventListener('resize',refit);addEventListener('orientationchange',refit);if(window.visualViewport)visualViewport.addEventListener('resize',refit);appHeight();

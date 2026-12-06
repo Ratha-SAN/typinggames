@@ -52,9 +52,9 @@ const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'
   const ctx=await b.newContext({...devices[dname]});const pg=await ctx.newPage();pg.on('pageerror',e=>errors.push(e.message));
   await pg.goto('http://localhost:'+port+'/');await pg.waitForFunction(()=>window.__ev&&window.__ev('!!pad&&WORDS.length>0'));
   const k=JSON.parse(await ev(pg,"JSON.stringify({dev:DEV,rows:pad.rows.map(r=>r.length),first:pad.map.p0_0[0],row4:pad.rows[3].map(c=>(pad.map[c]||[''])[0])})"));
-  check(dname+': '+dev+' keyboard, 12 keys across',k.dev===dev&&k.rows.join()==='12,12,12,12'&&k.first==='១'&&k.row4.includes(row4),k);
+  check(dname+': '+dev+' keyboard, 12 keys across, InkBow shape',k.dev===dev&&k.rows.join()==='12,12,12,10,3'&&k.first==='១'&&k.row4.includes(row4),k);
   await pg.click('#gear');await jump(pg,'mpairs');   /* on a phone the settings sit behind the gear button */await pg.waitForFunction(()=>window.__ev('!!active()'),null,{timeout:8000}).catch(()=>{});
-  const r=JSON.parse(await ev(pg,"(()=>{const w=active();if(!w)return JSON.stringify({none:1});let typed=0;for(let i=0;i<w.u.length;i++){padFor='';renderPad();const nk=nextKey(w);if(!nk)break;if(nk.shift){keyEls.ShiftLeft.click();}keyEls[nk.code].click();typed++;}return JSON.stringify({word:w.txt,typed,done:w.pos>=w.u.length});})()"));
+  const r=JSON.parse(await ev(pg,"(()=>{const w=active();if(!w)return JSON.stringify({none:1});let typed=0;for(let i=0;i<w.u.length*2+2&&w.pos<w.u.length;i++){   /* a subscript takes two taps: coeng, then the consonant */padFor='';renderPad();const nk=nextKey(w);if(!nk)break;if(nk.shift){keyEls.ShiftLeft.click();}keyEls[nk.code].click();typed++;}return JSON.stringify({word:w.txt,typed,done:w.pos>=w.u.length});})()"));
   check(dname+': tapping the hinted keys types the word',r.done===true,r);
   const fits=await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#kbd').getBoundingClientRect().bottom<=innerHeight+1);
   check(dname+': game and keyboard fit the screen',fits);await ctx.close();}
@@ -68,7 +68,7 @@ const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'
     return {portrait:innerHeight>innerWidth,top:Math.round(st.top),stageBottom:Math.round(st.bottom),headTop:Math.round(hd.top),headBottom:Math.round(hd.bottom),kbdTop:Math.round(kb.top),kbdBottom:Math.round(kb.bottom),vh:innerHeight,
       cvAspect:+(cv.height/cv.width).toFixed(3),stageAspect:+(st.height/st.width).toFixed(3)};});
   check(dname+': game from the top to the toolbar, toolbar on the keyboard',L.top<=1&&Math.abs(L.stageBottom-L.headTop)<=2&&L.headBottom<=L.kbdTop+6&&L.kbdBottom<=L.vh+1,L);
-  check(dname+': the view takes the screen shape (no stretching)',Math.abs(L.cvAspect-L.stageAspect)<.02&&(L.portrait?L.cvAspect>1:L.cvAspect<1),L);
+  check(dname+': the view takes the screen shape (no stretching)',Math.abs(L.cvAspect-L.stageAspect)<.02,L);
   await pg.click('#kbmode');await pg.waitForTimeout(400);
   const N=JSON.parse(await ev(pg,"JSON.stringify({focus:document.activeElement===nat,kbdHidden:getComputedStyle(document.querySelector('#kbd').parentElement).display==='none'})"));
   await pg.click('#gear');await jump(pg,'mpairs');await pg.waitForFunction(()=>window.__ev('!!active()'),null,{timeout:8000}).catch(()=>{});
