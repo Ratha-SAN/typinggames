@@ -2302,20 +2302,23 @@ function exitGame(){
   mode='abc';shift=0;buildKb();paintBars();layout();lastN=count();autoShift();focusTa();renderTools();
 }
 function gameRestart(){if(!G)return;const raf=G.raf,pl=G.prevLang;cancelAnimationFrame(raf);G=null;S.lang=pl||S.lang;startGame(gameOpts)}
+/* lessons: the letters keep coming in one steady stream, quicker on a tall (portrait) screen, gentler on a wide (landscape) one */
+const lesOri=g=>g.mode==='lesson'?(g.H>g.W?1.25:.8):1;
+const gInterval=g=>Math.max(.6,1.5-.07*g.wave)*2.1/gSpd()*(g.mode==='lesson'?.6/lesOri(g):1);
 function gameSize(){
   const g=G,pg=$('page'),w=pg.clientWidth,h=pg.clientHeight;if(!w||!h)return;
   g.dpr=Math.min(2,window.devicePixelRatio||1);g.W=w;g.H=h;g.cv.width=Math.round(w*g.dpr);g.cv.height=Math.round(h*g.dpr);
   g.s=gClamp(h/22.4,6,17);g.gy=h-Math.max(8,g.s*.7);g.ax=g.ax>0&&g.ax<w?g.ax:w/2;
-  gPadR(g);g.sp=h*(.1+.011*g.wave)*.8*.7*.75*gSpd();
+  gPadR(g);g.sp=h*(.1+.011*g.wave)*.8*.7*.75*gSpd()*lesOri(g);if(g.mode==='lesson'&&g.wave)g.interval=gInterval(g);
   g.fs=Math.round(gClamp((S.size||18)*1.3,18,28)*deskK());g.font='600 '+Math.round(g.fs*(S.kidmode==='young'?1.35:1))+'px "Noto Serif Khmer","Noto Serif",Georgia,serif'; /* the falling words in Noto Serif Khmer: big letters for young kids, the usual size for everyone else */
   g.row1=Math.round(g.fs*.6)+7;g.row2=g.row1+Math.round(g.fs*.6);g.row3=g.row2+Math.round(g.fs*.6);g.barH=g.row3+Math.round(g.fs*.36); /* 20% thinner than before */ /* the top bar's three rows */
   g.ink0=getComputedStyle(device).getPropertyValue('--ink').trim()||'#26211d';gApplyTheme();
   if(!g.aim.x){g.aim.x=g.ax+g.s*6;g.aim.y=g.gy-g.s*5}
 }
 function nextWave(){
-  const g=G;g.wave++;g.lw++;g.count=Math.min(Math.round((6+g.wave*3)*1.5),46);g.spawned=0;g.interval=Math.max(.6,1.5-.07*g.wave)*2.1/gSpd(); /* 20% fewer words on screen at once, but more of them per wave, so a wave lasts longer */ g.spawnT=1.5;
+  const g=G;g.wave++;g.lw++;g.count=Math.min(Math.round((6+g.wave*3)*1.5),46);g.spawned=0;g.interval=gInterval(g); /* 20% fewer words on screen at once, but more of them per wave, so a wave lasts longer */ g.spawnT=g.mode==='lesson'&&g.wave>1?Math.min(g.spawnT||0,g.interval):1.5;
   g.bannerTxt='កម្រិត '+KD(g.level);g.bannerSub='វគ្គ '+KD(g.lw);g.banner=1.8;
-  g.sp=g.H*(.1+.011*g.wave)*.8*.7*.75*gSpd(); /* .7 then .75: words fall slowly; then the slow or fast setting */g.maxLen=Math.min(3+g.wave,9);
+  g.sp=g.H*(.1+.011*g.wave)*.8*.7*.75*gSpd()*lesOri(g); /* .7 then .75: words fall slowly; then the slow or fast setting */g.maxLen=Math.min(3+g.wave,9);
 }
 /* the first levels use the words people type most in everyday messages, at school and at work */
 const DAILY_KM='សួស្តី អរគុណ ផ្កា បេះដូង បាទ ចាស ទេ មែន ល្អ បាន អត់ មិន ទៅ មក នៅ ធ្វើ ញ៉ាំ បាយ ទឹក ផឹកទឹក ផឹកកាហ្វេ ដេក ព្រឹក ល្ងាច យប់ ថ្ងៃនេះ ស្អែក ម្សិលមិញ ម៉ោង នាទី ឥឡូវ ឆាប់ យឺត ចាំ ជួប ដឹង យល់ សួរ ឆ្លើយ ប្រាប់ ហៅ ផ្ញើ សារ ទូរស័ព្ទ លេខ រូប ផ្ទះ គ្រួសារ ម្ដាយ ឪពុក បង ប្អូន កូន មិត្ត សាលា រៀន គ្រូ សិស្ស ថ្នាក់ មេរៀន សៀវភៅ ប៊ិច ប្រឡង លំហាត់ កិច្ចការ ការងារ ធ្វើការ ប្រជុំ ការិយាល័យ ឯកសារ គម្រោង ប្រធាន ក្រុម អ៊ីមែល កុំព្យូទ័រ លុយ ទិញ លក់ ផ្សារ ហាង ផ្លូវ ឡាន ម៉ូតូ ជួយ ត្រូវការ ចង់ អាច សុំទោស មិនអីទេ រីករាយ នឹក ស្រលាញ់ សុខសប្បាយ ឈឺ សម្រាក សប្ដាហ៍ ខែ ឆ្នាំ ថ្មី ចាស់ ធំ តូច ច្រើន តិច ពិតជា ហើយ ទៀត អ្នក ខ្ញុំ យើង គាត់ ពួកគេ នេះ នោះ ណា អ្វី ហេតុអ្វី យ៉ាងម៉េច ពេលណា នៅឯណា ប៉ុន្មាន ចប់ ចាប់ផ្ដើម បើក បិទ ដើរ រត់ អង្គុយ ឈរ មើល ស្ដាប់ និយាយ សរសេរ អាន គិត ភ្លេច ចងចាំ ព្យាយាម បញ្ចប់ ពិនិត្យ កែ ចែក ទទួល ផ្ដល់ រង់ចាំ ត្រឡប់ ចេញ ចូល ឡើង ចុះ ថ្ងៃ ពេល ម្ហូប កាហ្វេ តែ ថ្លៃ ថោក ស្អាត កខ្វក់ ក្ដៅ ត្រជាក់ ភ្លៀង ថ្ងៃត្រង់ ពេលព្រឹក អាហារ ប្រាក់ខែ អតិថិជន ក្រុមហ៊ុន បុគ្គលិក សំណួរ ចម្លើយ កាលវិភាគ ព័ត៌មាន ឯកសារភ្ជាប់ ទំនាក់ទំនង'.split(' ');
@@ -2483,7 +2486,7 @@ function gameStep(dt){
   if(g.phase==='clear'){g.clearT-=dt;if(g.clearT<.55)g.fadeA=Math.min(1,g.fadeA+dt*2);if(g.clearT<=0){gameNextLevel();g.fadeDir=-1}}
   if(g.fadeDir<0){g.fadeA=Math.max(0,g.fadeA-dt*1.5);if(!g.fadeA)g.fadeDir=0}
   if(!g.over){
-    if(g.phase==='waves'&&g.spawned<g.count){g.spawnT-=dt;if(g.spawnT<=0){if(spawnWord()){g.spawned++;g.spawnT=g.interval*(.75+Math.random()*.5)}else g.spawnT=.25}}
+    if(g.phase==='waves'&&g.spawned<g.count){if(g.mode==='lesson'&&!g.words.some(w=>!w.hit&&!w.gone))g.spawnT=Math.min(g.spawnT,.3); /* a lesson never leaves the sky empty */g.spawnT-=dt;if(g.spawnT<=0){if(spawnWord()){g.spawned++;g.spawnT=g.interval*(.75+Math.random()*.5)}else g.spawnT=.25}}
     for(const w of g.words){
       w.err=Math.max(0,w.err-dt);w.stun=Math.max(0,w.stun-dt*1.4);
       w.vib=Math.max(0,w.vib-dt*2.6);w.jx=Math.sin(g.t*95)*w.vib*3.4;w.jy=Math.cos(g.t*113)*w.vib*2.2; /* a struck word buzzes, fast and fading */
@@ -2495,7 +2498,8 @@ function gameStep(dt){
         gameGroundBlast(w);haptic('heavy');
         if(g.lives<=0){gameOver();break}gameHint()}}
     g.words=g.words.filter(w=>!w.gone);
-    if(g.phase==='waves'&&g.spawned>=g.count&&!g.words.length&&!g.shots.length&&!g.chain.length&&!g.arrows.some(a=>a.state!=='ground')&&!g.over){g.score+=g.wave*20;g.floats.push({x:g.W/2,y:g.H*.35,t:0,txt:'+'+KD(g.wave*20)});gameWaveDone();gameHint()}
+    if(g.mode==='lesson'&&g.phase==='waves'&&g.lw<3&&g.spawned>=g.count&&!g.over){nextWave();gameHint()} /* lessons roll straight into the next round: no pause */
+    else if(g.phase==='waves'&&g.spawned>=g.count&&!g.words.length&&!g.shots.length&&!g.chain.length&&!g.arrows.some(a=>a.state!=='ground')&&!g.over){g.score+=g.wave*20;g.floats.push({x:g.W/2,y:g.H*.35,t:0,txt:'+'+KD(g.wave*20)});gameWaveDone();gameHint()}
   }
   /* the bow: each queued shot draws, then looses */
   let pull=0;
