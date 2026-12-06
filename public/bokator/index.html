@@ -1531,7 +1531,8 @@ $('dev').value=DEV;$('dev').addEventListener('change',e=>{DEV=e.target.value;try
 /* phones: the game fills the screen from the top down to the toolbar; portrait gets a tall view, landscape a wide one */
 const isMobile=()=>matchMedia('(pointer:coarse),(max-width:760px)').matches;
 function fitView(){if(!isMobile()){setView(1280,720);return;}const r=$('cv').parentElement.getBoundingClientRect();if(r.width<50||r.height<50)return;
-  const a=r.height/r.width;if(a>=.75)setView(720,Math.min(2200,720*a));else{const h=Math.max(560,1280*a);setView(h/a,h);}}   /* never stretch: the width follows the screen's shape */
+  const Z=1.25;   /* phones see 20% smaller: a wider look at the scene */
+  const a=r.height/r.width;if(a>=.75)setView(720*Z,Math.min(2800,720*Z*a));else{const h=Math.max(560*Z,1280*Z*a);setView(h/a,h);}}   /* never stretch: the width follows the screen's shape */
 function appHeight(){const vv=window.visualViewport;document.documentElement.style.setProperty('--app-h',Math.round(vv?vv.height:innerHeight)+'px');if(isMobile())scrollTo(0,0);}
 let fitT=0;const refit=()=>{appHeight();clearTimeout(fitT);fitT=setTimeout(fitView,120);};
 addEventListener('resize',refit);addEventListener('orientationchange',refit);if(window.visualViewport)visualViewport.addEventListener('resize',refit);appHeight();
