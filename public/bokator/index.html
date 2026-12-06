@@ -69,8 +69,10 @@ h1,.status,.mv,.chip,.padlabel,.tools{font-family:"Silkscreen","Kantumruy Pro",m
 .kbd.phone .key:active{transform:translateY(2px);box-shadow:0 0 0 #08061a}
 .kbd.phone .key small{right:3px;top:2px;font-size:9px;color:#a59fc4b0}
 .kbd.phone .key[data-hint]{background:linear-gradient(#5a4516,#3b2c10);border:2px solid var(--krama-red);box-shadow:0 2px 0 #08061a,0 0 10px #f2b54466;color:#ffe9a0}
+.kbd.phone .key[data-hint][data-flick] small{color:#ffe9a0;font-weight:700}   /* flick up for the corner letter */
 .kbd.phone .key[data-on]{background:linear-gradient(#6a1d2a,#4a1420);border-color:#e0313b88}
-.kbd.phone .fnrow .key.wide{flex:0 0 calc(var(--kw)*1.6 + var(--kg,4px)*.6);font-size:20px;color:var(--gold)}
+.kbd.phone .fnrow .key.fn{flex:0 0 calc(var(--kw)*var(--u,1) + var(--kg,4px)*(var(--u,1) - 1));color:var(--gold);font-size:13px;display:flex;align-items:center;justify-content:center}
+.kbd.phone .fnrow .key .sp{font-size:13px;color:var(--mist)}.kbd.phone .key svg{display:block}
 .kbd.phone .kbar{flex:1 1 auto;display:flex;align-items:center;justify-content:center;border-radius:7px;background:#0e0b1ccc;border:1px solid #f2b54433;
   color:var(--mist);font-family:"Kantumruy Pro",var(--font-ui);font-size:clamp(16px,4.6vw,22px);letter-spacing:.02em;min-width:0;overflow:hidden;white-space:nowrap}
 .kbd.phone .kbar b{color:var(--gold);font-weight:600}
@@ -1219,37 +1221,62 @@ const PHONE_KB={
     shift:[[...'!ៗ"៛%៍័៏()៌='],[...'ឈឺែឬទួូីៅភឿឧ'],['ាំ','ៃ','ឌ','ធ','អ','ះ','ញ','គ','ឡ','ោះ','៉','ឭ'],['ឍ','ឃ','ជ','េះ','ព','ណ','ំ','ុះ','៕','ឯ']]},
   android:{base:[[...'១២៣៤៥៦៧៨៩០ឥឲ'],[...'ឆឹេរតយុិោផៀឪ'],[...'ាសដថងហ្កលើ់ឮ'],['ឋ','ខ','ច','វ','ប','ន','ម','ុំ','។','៊']],
     shift:[[...'!ៗ"៛%៍័៏()៌៎'],[...'ឈឺែឬទួូីៅភឿឧ'],['ាំ','ៃ','ឌ','ធ','អ','ះ','ញ','គ','ឡ','ោះ','៉','ឯ'],['ឍ','ឃ','ជ','េះ','ព','ណ','ំ','ុះ','៕','?']]}};
+/* InkBow's other phone pages and corner letters (public/inkbow.html: KMI.num/more, KM.num, MORE.km, KMH) */
+PHONE_KB.ios.num=[[...'1234567890'],['«','»','@','៓','៛','/','៙','៚','(',')'],['ឳ','ឝ','ឞ','?','!']];PHONE_KB.ios.more=[[...'[]{}#%^*+='],[...'-_:;<>$£€•'],[...'.,\'?!']];
+PHONE_KB.android.num=[['១','២','៣','៤','៥','៦','៧','៨','៩','០'],['-','/','៖','(',')','៛','&','@','"','៍'],['។','៕',',','?','!','ឥ','ឧ','ឪ','័']];
+PHONE_KB.android.more=[[...'ឥឦឧឨឩឪឫឬឭឮឯ'],[...'ឰឱឲឳឝឞៈ៌៎៏៑'],[...'៝៓៘៙៚ៜ']];
+/* the second letter in a key's corner: a tap types the key, a flick up types the corner letter */
+const KMH={base:{'១':'1','២':'2','៣':'3','៤':'4','៥':'5','៦':'6','៧':'7','៨':'8','៩':'9','០':'0','ឥ':'ឦ','ឲ':'ឱ','ឪ':'ឳ','ឮ':'ឭ','៊':'។ល។'},
+  shift:{'"':'៑','៛':'$','៍':'៙','័':'៚','៏':'៘','(':'{',')':'}','៌':'×','៎':'+','ឈ':'ៜ','ឺ':'៝','ឬ':'ឫ','ះ':'ៈ','គ':'ឝ','ព':'ឞ'}};
+const ICO={shift:'<path d="M12 4l8 9h-5v7H9v-7H4z"/>',back:'<path d="M8 5h13v14H8l-6-7z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/>',enter:'<path d="M20 5v8H6M10 9l-4 4 4 4"/>',
+  globe:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/>'};
+const icon=k=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${ICO[k]}</svg>`;
+let PMODE='abc',PMORE=false;   /* the phone keyboard's page: letters, or the 123 page (and its second page) */
 function detectDev(){const ua=navigator.userAgent||'',pf=navigator.platform||'';
   if(/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(pf)&&navigator.maxTouchPoints>1))return 'ios';if(/Android/.test(ua))return 'android';return /Mac/.test(pf)?'mac':'windows';}
 let DEV=detectDev();try{const v=localStorage.getItem('bk_dev');if(/^(mac|windows|ios|android)$/.test(v||''))DEV=v;}catch(e){}
 let shiftOn=false,padFor='',layout=null,pad=null;const keyEls={};
 function buildKbd(){layout=NIDA[DEV==='windows'||DEV==='android'?'windows':'mac'];const k=$('kbd');k.innerHTML='';for(const c in keyEls)delete keyEls[c];
-  if(PHONE_KB[DEV]){const P=PHONE_KB[DEV],map={},rows=P.base.map((r,ri)=>r.map((ch,ci)=>{const c='p'+ri+'_'+ci;map[c]=[ch,(P.shift[ri]||[])[ci]||''];return c;}));
-    rows.push(['ShiftLeft','BAR','ShiftRight']);pad={rows,map};}   /* InkBow's shape: 12, 12, 12 and 10 keys, then a function row */
+  if(PHONE_KB[DEV]){const P=PHONE_KB[DEV],map={},src=PMODE==='123'?(PMORE?P.more:P.num):P.base;
+    const rows=src.map((r,ri)=>r.map((ch,ci)=>{const c='p'+ri+'_'+ci;map[c]=PMODE==='123'?[ch,ch]:[ch,(P.shift[ri]||[])[ci]||''];return c;}));
+    rows.push(['ShiftLeft','NUM','GLOBE','SPACE','BACK','ENTER']);pad={rows,map,phone:1};}   /* InkBow's keys: 12, 12, 12 and 10 letters, then shift, 123, globe, space, delete, return */
   else pad={rows:ROWS,map:layout};
   k.dataset.dev=DEV;k.classList.toggle('phone',!!PHONE_KB[DEV]);k.setAttribute('aria-label',{mac:'Mac',windows:'PC',ios:'iPhone',android:'Android'}[DEV]+' Khmer keyboard');
   for(const row of pad.rows){const r=document.createElement('div');r.className='krow';
-    if(PHONE_KB[DEV]&&row.length<12)r.classList.add(row.includes('BAR')?'fnrow':'short');
-    for(const code of row){if(code==='BAR'){const d=document.createElement('div');d.className='kbar';d.id='kbar';r.appendChild(d);continue;}   /* the word being typed, in place of a space bar */
-      const b=document.createElement('button');b.type='button';b.className='key';keyEls[code]=b;
+    if(pad.phone&&row.includes('SPACE'))r.classList.add('fnrow');
+    for(const code of row){const b=document.createElement('button');b.type='button';b.className='key';keyEls[code]=b;
+      const FN={ShiftLeft:1.6,NUM:1,GLOBE:1,SPACE:4,BACK:2,ENTER:1.6};if(pad.phone&&FN[code]){b.classList.add('fn');b.style.setProperty('--u',FN[code]);}
+      if(pad.phone&&/^(NUM|GLOBE|SPACE|BACK|ENTER)$/.test(code)){
+        b.innerHTML=code==='NUM'?(PMODE==='123'?'កខគ':'១២៣'):code==='SPACE'?'<span class="sp">ខ្មែរ</span>':icon(code.toLowerCase());
+        b.setAttribute('aria-label',{NUM:PMODE==='123'?'Letters':'Numbers',GLOBE:'Use the phone keyboard',SPACE:'Space',BACK:'Delete',ENTER:'Return'}[code]);
+        b.addEventListener('click',()=>{if(code==='NUM'){PMODE=PMODE==='123'?'abc':'123';PMORE=false;shiftOn=false;buildKbd();}else if(code==='GLOBE')setKbm('phone');});   /* space, delete and return type nothing in the game */
+        r.appendChild(b);continue;}
+      if(pad.phone&&code==='ShiftLeft'){b.innerHTML=PMODE==='123'?(PMORE?'១២៣':'#+='):icon('shift');b.setAttribute('aria-label','Shift');
+        b.addEventListener('click',()=>{if(PMODE==='123'){PMORE=!PMORE;buildKbd();}else{shiftOn=!shiftOn;paintKbd();padFor='';}});r.appendChild(b);continue;}
+      if(pad.phone){let y0=null;b.addEventListener('pointerdown',e=>{y0=e.clientY;});
+        b.addEventListener('pointerup',e=>{const h=cornerOf(code);if(y0!=null&&h&&y0-e.clientY>16){b._flick=1;shiftOn=false;paintKbd();feed(h);}y0=null;});}   /* a flick up types the corner letter */
       if(code.startsWith('Shift')){b.classList.add('wide');b.textContent=PHONE_KB[DEV]?'⇧':'⇧ Shift';b.setAttribute('aria-label','Shift');b.addEventListener('click',()=>{shiftOn=!shiftOn;paintKbd();padFor='';});}
-      else{b.addEventListener('click',()=>{const v=(pad.map[code]||['',''])[shiftOn?1:0];shiftOn=false;paintKbd();if(v)feed(v);});}
+      else{b.addEventListener('click',()=>{if(b._flick){b._flick=0;return;}const v=(pad.map[code]||['',''])[shiftOn?1:0];shiftOn=false;paintKbd();if(v)feed(v);});}
       r.appendChild(b);}
     k.appendChild(r);}
   paintKbd();padFor='';}
+const cornerOf=code=>{if(!pad||!pad.phone||PMODE==='123')return '';const v=pad.map[code];if(!v)return '';return shiftOn?KMH.shift[v[1]]||'':KMH.base[v[0]]||'';};
 function paintKbd(){for(const [code,b] of Object.entries(keyEls)){if(code.startsWith('Shift')){b.toggleAttribute('data-on',shiftOn);continue;}
+  if(pad.phone){if(b.classList.contains('fn'))continue;const v=pad.map[code]||['',''],main=v[shiftOn?1:0],h=cornerOf(code);b.innerHTML=`<b>${main?show(main):''}</b>${h?`<small>${h}</small>`:''}`;b.setAttribute('aria-label',main||'empty');continue;}
   const v=pad.map[code]||['',''],main=v[shiftOn?1:0],alt=v[shiftOn?0:1];b.innerHTML=`<b>${main?show(main):''}</b>${alt?`<small>${show(alt)}</small>`:''}`;b.setAttribute('aria-label',main||'empty');}}
 /* the key (and whether Shift is needed) that types the next character of the active word */
 function nextKey(w){const need=w.u[w.pos];if(!need)return null;const ch=[...need][pending.length]||[...need][0];
+  if(pad.phone&&!Object.values(pad.map).some(v=>v[0]===ch||v[1]===ch))for(const [code,v] of Object.entries(pad.map)){if(KMH.base[v[0]]===ch)return {code,shift:false,flick:true};if(KMH.shift[v[1]]===ch)return {code,shift:true,flick:true};}
   for(const [code,v] of Object.entries(pad.map)){if(v[0]===ch)return {code,shift:false};if(v[1]===ch)return {code,shift:true};}
   for(const [code,v] of Object.entries(pad.map)){if(v[0]&&v[0][0]===ch)return {code,shift:false};if(v[1]&&v[1][0]===ch)return {code,shift:true};}
   return null;}
 function renderPad(){const w=active(),blind=$('blind').checked,fl=blind&&clock<(G.flashKey||0);$('kbd').classList.toggle('blind',blind);const key=(w?w.txt+':'+w.pos:'none')+':'+pending+':'+shiftOn+':'+$('hint').checked+blind+fl;if(key===padFor||!pad)return;padFor=key;
   for(const b of Object.values(keyEls)){b.removeAttribute('data-hint');b.removeAttribute('data-reveal');}
+  if(w&&pad&&pad.phone&&PMODE!=='abc'){PMODE='abc';PMORE=false;buildKbd();}
   const kb=$('kbar');if(kb){if(w){const d=w.u.slice(0,w.pos).join(''),r=w.u.slice(w.pos).join('');kb.innerHTML=`<b>${d}</b>${r}`;}else kb.textContent='…';}
   if(!w){$('padlabel').textContent='Waiting for the next word…';return;}
   $('padlabel').textContent=`Type ${w.txt}: letter ${w.pos+1} of ${w.u.length}`;
-  if(($('hint').checked&&!blind)||fl){const nk=nextKey(w);if(nk){keyEls[nk.code]?.setAttribute('data-hint','');keyEls[nk.code]?.setAttribute('data-reveal','');if(nk.shift&&!shiftOn){keyEls.ShiftLeft.setAttribute('data-hint','');keyEls.ShiftRight.setAttribute('data-hint','');}}}}
+  if(($('hint').checked&&!blind)||fl){const nk=nextKey(w);if(nk){keyEls[nk.code]?.setAttribute('data-hint','');keyEls[nk.code]?.toggleAttribute('data-flick',!!nk.flick);keyEls[nk.code]?.setAttribute('data-reveal','');if(nk.shift&&!shiftOn){keyEls.ShiftLeft?.setAttribute('data-hint','');keyEls.ShiftRight?.setAttribute('data-hint','');}}}}
 
 /* ---------- drawing helpers ---------- */
 function checkerStroke(path,w,dash=10){ctx.lineWidth=w;ctx.setLineDash([]);ctx.strokeStyle=C.red;ctx.stroke(path);ctx.setLineDash([dash,dash]);ctx.strokeStyle=C.white;ctx.stroke(path);ctx.setLineDash([]);}

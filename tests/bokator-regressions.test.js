@@ -51,8 +51,12 @@ const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'
  for(const [dname,dev,row4] of [['iPhone 13','ios','ឦ'],['Pixel 7','android','ុំ']]){
   const ctx=await b.newContext({...devices[dname]});const pg=await ctx.newPage();pg.on('pageerror',e=>errors.push(e.message));
   await pg.goto('http://localhost:'+port+'/');await pg.waitForFunction(()=>window.__ev&&window.__ev('!!pad&&WORDS.length>0'));
-  const k=JSON.parse(await ev(pg,"JSON.stringify({dev:DEV,rows:pad.rows.map(r=>r.length),first:pad.map.p0_0[0],row4:pad.rows[3].map(c=>(pad.map[c]||[''])[0])})"));
-  check(dname+': '+dev+' keyboard, 12 keys across, InkBow shape',k.dev===dev&&k.rows.join()==='12,12,12,10,3'&&k.first==='១'&&k.row4.includes(row4),k);
+  const k=JSON.parse(await ev(pg,"JSON.stringify({dev:DEV,rows:pad.rows.map(r=>r.length),first:pad.map.p0_0[0],row4:pad.rows[3].map(c=>(pad.map[c]||[''])[0]),fn:pad.rows[4].join()})"));
+  check(dname+': '+dev+' keyboard, 12 keys across, InkBow shape',k.dev===dev&&k.rows.join()==='12,12,12,10,6'&&k.fn==='ShiftLeft,NUM,GLOBE,SPACE,BACK,ENTER'&&k.first==='១'&&k.row4.includes(row4),k);
+
+  /* InkBow's keys: the 123 page and back, and a flick up types the corner letter */
+  const F=JSON.parse(await ev(pg,"(()=>{keyEls.NUM.click();const num=pad.map.p0_0[0];keyEls.NUM.click();const back=pad.map.p0_0[0];const r=pad.rows.flat().find(c=>pad.map[c]&&pad.map[c][0]==='ឥ');return JSON.stringify({num,back,flickKey:r,corner:cornerOf(r)});})()"));
+  check(dname+': 123 page, and the corner letter on ឥ',(F.num==='1'||F.num==='១')&&F.back==='១'&&F.corner==='ឦ',F);
   await pg.click('#gear');await jump(pg,'mpairs');   /* on a phone the settings sit behind the gear button */await pg.waitForFunction(()=>window.__ev('!!active()'),null,{timeout:8000}).catch(()=>{});
   const r=JSON.parse(await ev(pg,"(()=>{const w=active();if(!w)return JSON.stringify({none:1});let typed=0;for(let i=0;i<w.u.length*2+2&&w.pos<w.u.length;i++){   /* a subscript takes two taps: coeng, then the consonant */padFor='';renderPad();const nk=nextKey(w);if(!nk)break;if(nk.shift){keyEls.ShiftLeft.click();}keyEls[nk.code].click();typed++;}return JSON.stringify({word:w.txt,typed,done:w.pos>=w.u.length});})()"));
   check(dname+': tapping the hinted keys types the word',r.done===true,r);
