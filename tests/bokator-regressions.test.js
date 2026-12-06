@@ -57,7 +57,7 @@ const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'
   /* InkBow's keys: the 123 page and back, and a flick up types the corner letter */
   const F=JSON.parse(await ev(pg,"(()=>{keyEls.NUM.click();const num=pad.map.p0_0[0];keyEls.NUM.click();const back=pad.map.p0_0[0];const r=pad.rows.flat().find(c=>pad.map[c]&&pad.map[c][0]==='ឥ');return JSON.stringify({num,back,flickKey:r,corner:cornerOf(r)});})()"));
   check(dname+': 123 page, and the corner letter on ឥ',(F.num==='1'||F.num==='១')&&F.back==='១'&&F.corner==='ឦ',F);
-  await pg.click('#gear');await jump(pg,'mpairs');   /* on a phone the settings sit behind the gear button */await pg.waitForFunction(()=>window.__ev('!!active()'),null,{timeout:8000}).catch(()=>{});
+  await pg.click('#gear');await pg.click('#msheet [data-go="mpairs"]');await pg.waitForTimeout(100);   /* on a phone the settings sit behind the gear button */await pg.waitForFunction(()=>window.__ev('!!active()'),null,{timeout:8000}).catch(()=>{});
   const r=JSON.parse(await ev(pg,"(()=>{const w=active();if(!w)return JSON.stringify({none:1});let typed=0;for(let i=0;i<w.u.length*2+2&&w.pos<w.u.length;i++){   /* a subscript takes two taps: coeng, then the consonant */padFor='';renderPad();const nk=nextKey(w);if(!nk)break;if(nk.shift){keyEls.ShiftLeft.click();}keyEls[nk.code].click();typed++;}return JSON.stringify({word:w.txt,typed,done:w.pos>=w.u.length});})()"));
   check(dname+': tapping the hinted keys types the word',r.done===true,r);
   const fits=await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#kbd').getBoundingClientRect().bottom<=innerHeight+1);
@@ -75,10 +75,27 @@ const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'
   check(dname+': the view takes the screen shape (no stretching)',Math.abs(L.cvAspect-L.stageAspect)<.02,L);
   await pg.click('#kbmode');await pg.waitForTimeout(400);
   const N=JSON.parse(await ev(pg,"JSON.stringify({focus:document.activeElement===nat,kbdHidden:getComputedStyle(document.querySelector('#kbd').parentElement).display==='none'})"));
-  await pg.click('#gear');await jump(pg,'mpairs');await pg.waitForFunction(()=>window.__ev('!!active()'),null,{timeout:8000}).catch(()=>{});
+  await pg.click('#gear');await pg.click('#msheet [data-go="mpairs"]');await pg.waitForTimeout(100);await pg.waitForFunction(()=>window.__ev('!!active()'),null,{timeout:8000}).catch(()=>{});
   const T=JSON.parse(await ev(pg,"(()=>{const w=active();if(!w)return JSON.stringify({none:1});for(const u of w.u){nat.value+=u;nat.dispatchEvent(new InputEvent('input',{data:u,inputType:'insertText'}));}return JSON.stringify({word:w.txt,done:w.pos>=w.u.length,box:nat.value});})()"));
   check(dname+': phone keyboard mode types through the text box',N.focus&&N.kbdHidden&&T.done===true&&T.box==='',{...N,...T});
   await ctx.close();}
+
+ /* 10: the phone settings sheet: places as chips, keyboard and look as segments, switches tied to the page's own settings;
+     and the iPhone-style balloon over a held key */
+ {const ctx=await b.newContext({...devices['iPhone 13']});const pg=await ctx.newPage();pg.on('pageerror',e=>errors.push(e.message));
+  await pg.goto('http://localhost:'+port+'/');await pg.waitForFunction(()=>window.__ev&&window.__ev('!!pad&&WORDS.length>0'));
+  await pg.click('#gear');await pg.waitForTimeout(300);
+  const open=await pg.evaluate(()=>{const r=document.getElementById('msheet').getBoundingClientRect();return r.height>100&&r.bottom<=innerHeight+1;});
+  const snd0=await pg.evaluate(()=>document.getElementById('sfx').checked);await pg.click('#msheet [role=switch][data-for="sfx"]');
+  const snd1=await pg.evaluate(()=>document.getElementById('sfx').checked);
+  await pg.click('#msheet .seg[data-for="dev"] [data-v="android"]');const dev=JSON.parse(await ev(pg,'JSON.stringify(DEV)'));
+  await pg.click('#msheet [data-go="s1"]');await pg.waitForTimeout(300);
+  const after=JSON.parse(await ev(pg,"JSON.stringify({lesson:G.lesson,sheetOpen:document.body.classList.contains('sheet')})"));
+  check('phone settings sheet works',open&&snd0!==snd1&&dev==='android'&&after.lesson===1&&!after.sheetOpen,{open,snd0,snd1,dev,...after});
+  const pop=await pg.evaluate(()=>{const k=document.querySelector('#kbd .key:not(.fn)');k.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientY:0}));
+    const p=document.querySelector('.kpop'),on=p.classList.contains('on'),txt=p.textContent,above=p.getBoundingClientRect().top<k.getBoundingClientRect().top;
+    k.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,clientY:0}));return {on,txt,above,off:!p.classList.contains('on')};});
+  check('key balloon shows the letter while held',pop.on&&pop.txt.length>0&&pop.above&&pop.off,pop);await ctx.close();}
 
  check('no page errors',errors.length===0,errors.slice(0,3));
  await b.close();srv.close();fs.rmSync(ROOT,{recursive:true,force:true});const failed=results.filter(x=>!x).length;console.log(failed?failed+' FAILED':'ALL PASS');process.exit(failed?1:0);})();
