@@ -436,8 +436,6 @@ a.chip{display:inline-flex;align-items:center;color:var(--panel-text);text-decor
 #gmenu button b{font-weight:400;font-size:24px;line-height:1.2}
 #gmenu button small{font-family:Inter,sans-serif;font-size:12px;opacity:.7}
 #gmenu button.main{background:rgba(31,58,147,.09);border-width:2.8px}
-#gmenu .grid{grid-template-columns:repeat(6,1fr)}#gmenu .grid>button{grid-column:span 2}#gmenu .grid>button.cont,#gmenu .grid>button.acct{grid-column:1/-1}#gmenu .grid>button.tri b{white-space:nowrap;font-size:clamp(16px,5.2vw,21px)}#gmenu .grid>button.tri small{white-space:nowrap;font-size:11px}#gmenu .grid>button.young,#gmenu .grid>button.older{grid-column:span 3}
-.lcsw{margin:0 0 12px}
 #gmenu .cont{grid-column:1/-1;min-height:64px;flex-direction:row;gap:10px}
 #gmenu .cont small{display:block}
 #gmenu .young{color:#c8232c}#gmenu .older{color:#1d7a46}
@@ -832,8 +830,9 @@ function voxLoad(a,k,cb){const v=VOX[k];if(v){if(v.buf&&cb)cb(v.buf);else if(cb)
   const e=VOX[k]={cb};fetch('voice/'+k+'.mp3?v=10').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(x=>a.decodeAudioData(x)).then(b=>{e.buf=b;if(e.cb)e.cb(b);e.cb=null}).catch(()=>{})}
 /* young kids' letter lessons: the K1 kid voice says each letter as it is hit (voice/letters/km-xxxx, en-x) */
 const kidLetters=()=>G&&G.les&&String(G.les.id).startsWith('kl-')&&kidSnd(); /* the kid voice says the letters only in the kids' look: grown-ups learning to play get the same lessons, quietly */
-/* the lesson games' course: young kids (kid theme) and grown-ups who chose "learn to play" get the letter-by-letter kids' course */
-const letterCourse=()=>S.gtheme==='kid'||S.lcourse==='letters';
+/* the lesson games (Learn / មេរៀន) always use the letter-by-letter course: young kids in the kid look with the letters spoken,
+   grown-ups in the grown-up look, quietly */
+const letterCourse=()=>true;
 function voxLetter(ch,pre){const n=voxName(ch);if(!n||!voxOn())return;const a=audio();if(!a)return;
   const VALT={'u-17c8':1,'u-17da':1}; /* signs with two names: either one, at random */
   if(pre&&VALT[n])voxLoad(a,'letters/'+n+'-2');const k=VALT[n]&&!pre&&Math.random()<.5?n+'-2':n;
@@ -2220,14 +2219,13 @@ function statsHtml(){
 function showLearn(tab,asGame){
   if(tab)learnTab=tab;learnGame=!!asGame;
   learnEl.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('sel',b.dataset.tab===learnTab));
-  learnBody.innerHTML=(learnGame&&learnTab!=='stats'?'<p class="lgnote">🏹 ជ្រើសមេរៀនដើម្បីលេង · Choose a lesson to play</p>'+(S.gtheme!=='kid'?'<div class="rowset lcsw"><button class="chip'+(S.lcourse!=='letters'?' sel':'')+'" data-lc="words">📖 មេរៀន · Lessons</button><button class="chip'+(S.lcourse==='letters'?' sel':'')+'" data-lc="letters">🔤 រៀនលេង · Learn to play</button></div>':''):'')+(learnTab==='stats'?statsHtml():lessonsHtml());
+  learnBody.innerHTML=(learnGame&&learnTab!=='stats'?'<p class="lgnote">🏹 ជ្រើសមេរៀនដើម្បីលេង · Choose a lesson to play</p>':'')+(learnTab==='stats'?statsHtml():lessonsHtml());
   if(learnGame&&G)gPause(true); /* the game waits behind the list */
   learnEl.classList.toggle('pick',learnGame);learnEl.classList.toggle('kid',learnGame&&S.gtheme==='kid');learnEl.hidden=false;
 }
 
 learnEl.addEventListener('click',e=>{
-  const l=e.target.closest('[data-l]'),t=e.target.closest('[data-tab]'),r=e.target.closest('[data-reset]'),lc=e.target.closest('[data-lc]');
-  if(lc){S.lcourse=lc.dataset.lc==='letters'?'letters':null;save();showLearn('lessons',learnGame);return}
+  const l=e.target.closest('[data-l]'),t=e.target.closest('[data-tab]'),r=e.target.closest('[data-reset]');
   if(e.target.closest('[data-game]')){audio();startGame();return}
   if(l){audio();if(learnGame){if(G)exitGame();startGame({mode:'lesson',id:l.dataset.l})}else startDrill(l.dataset.l)}
   else if(t)showLearn(t.dataset.tab,learnGame);
@@ -3136,22 +3134,22 @@ function menuScene(cv){if(!cv)return;const c=cv.getContext('2d'),INK='#1f3a93',R
     if(!still)requestAnimationFrame(frame)};
   requestAnimationFrame(t=>{size();frame(t)})}
 function showMenu(){const m=$('gmenu');if(m.parentNode!==device)device.appendChild(m); /* floats over the whole machine, keyboard included */if(G)exitGame();closePanel();
-  const sv=S.gsave&&S.gsave.level?S.gsave:null,me=signedIn(),modeName={learn:'រៀន',lplay:'រៀនលេង',play:'លេង',young:'ក្មេងតូច',older:'ក្មេងធំ'};
-  const svMode=sv?(sv.kid==='young'?'young':sv.kid==='older'?'older':sv.mode==='lesson'?(String(sv.les||'').startsWith('kl-')?'lplay':'learn'):'play'):null;
+  const sv=S.gsave&&S.gsave.level?S.gsave:null,me=signedIn(),modeName={learn:'រៀន',play:'លេង',young:'ក្មេងតូច',older:'ក្មេងធំ'};
+  const svMode=sv?(sv.kid==='young'?'young':sv.kid==='older'?'older':sv.mode==='lesson'?'learn':'play'):null;
   const b=(id,i,km,en,cls='')=>`<button type="button" data-m="${id}" class="${cls}"><span class="i" aria-hidden="true">${i}</span><b>${km}</b><small>${en}</small></button>`;
   m.innerHTML=`<div class="gm"><svg class="frame" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M2,3 C30,1 70,4 98,2 C99,30 97,70 99,97 C70,99 30,96 2,98 C1,70 3,30 2,3" fill="none" stroke="currentColor" stroke-width="2.4" vector-effect="non-scaling-stroke"/><path d="M3,4.5 C31,3 69,5.5 97,3.5 C98,31 96,69 98,96 C69,98 31,95 3,97 C2,69 4,31 3,4.5" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".45" vector-effect="non-scaling-stroke"/></svg>
     <canvas class="hero scene" aria-hidden="true"></canvas>
     <h2>ធ្នូទឹកខ្មៅ</h2><p class="sub">InkBow · ជ្រើសរបៀបលេង · Choose how to play</p>
     <div class="grid">${sv?`<button type="button" data-m="continue" class="cont${me?' main':''}"><span class="i" aria-hidden="true">▶</span><span><b>បន្ត · Continue</b><small>${modeName[svMode]} · កម្រិត ${KD(sv.level)} · ${KD(sv.score)} ពិន្ទុ</small></span></button>`:''}
-      ${b('learn','📖','រៀន','Lessons',(sv&&me?'':'main')+' tri')}${b('lplay','🔤','រៀនលេង','Learn to play','tri')}${b('play','🏹','លេង','Play','tri')}${b('young','🧸','ក្មេងតូច','Young kids','young')}${b('older','🎒','ក្មេងធំ','Kids','older')}
+      ${b('learn','📖','រៀន','Learn · lessons',sv&&me?'':'main')}${b('play','🏹','លេង','Play')}${b('young','🧸','ក្មេងតូច','Young kids','young')}${b('older','🎒','ក្មេងធំ','Kids','older')}
       ${acctBtn()}</div><a class="hub" href="./">← ល្បែងផ្សេងទៀត · More games</a></div>`;
   m.hidden=false;device.classList.add('menuon');menuScene(m.querySelector('canvas.scene'));const f=m.querySelector('button.main')||m.querySelector('button');if(f)f.focus({preventScroll:true})}
 $('gmenu').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;audio();const id=b.dataset.m;
   if(id==='acct'){if(window.Auth&&Auth.open)Auth.open();return} /* the menu stays; the account sheet opens on top */$('gmenu').hidden=true;device.classList.remove('menuon');
-  if(id==='continue'){const sv=S.gsave;if(sv.mode==='lesson'&&sv.kid!=='young')S.lcourse=String(sv.les||'').startsWith('kl-')?'letters':null;setGameMode(sv.kid==='young'?'young':sv.kid==='older'?'older':sv.mode==='lesson'?'learn':'play');if(sv.lang)S.lang=sv.lang;
+  if(id==='continue'){const sv=S.gsave;setGameMode(sv.kid==='young'?'young':sv.kid==='older'?'older':sv.mode==='lesson'?'learn':'play');if(sv.lang)S.lang=sv.lang;
     startGame({mode:sv.mode,id:sv.les||undefined,resume:sv});return}
-  S.gsave=null;if(id==='learn')S.lcourse=null;else if(id==='lplay')S.lcourse='letters';save();setGameMode(id==='lplay'?'learn':id);
-  if(id==='learn'||id==='lplay'||id==='young')showLearn('lessons',true);else startGame({mode:'play'})});
+  S.gsave=null;save();setGameMode(id);
+  if(id==='learn'||id==='young')showLearn('lessons',true);else startGame({mode:'play'})});
 function gSave(now){const g=G;if(!g||g.over)return;S.gsave={mode:g.mode,les:g.les?g.les.id:null,kid:S.kidmode||'off',lang:S.lang,level:g.level,score:g.score,lives:g.lives,autoN:Math.min(1,g.autoN||0),t:Date.now()};save();if(now){clearTimeout(saveT);try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}try{cloudSave()}catch(e){}}}
 addEventListener('pagehide',()=>gSave(true)); /* written at once: the page is going away */
 function gPause(on){const g=G;if(!g||g.over)return;g.paused=on;g.last=performance.now();if(on)gSave()}
