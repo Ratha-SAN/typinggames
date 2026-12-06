@@ -122,5 +122,14 @@ const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'
   const typed=JSON.parse(await ev(pg,"(()=>{const w=active();if(!w)return JSON.stringify({none:1});const p0=w.pos;padFor='';renderPad();const nk=nextKey(w);if(nk.shift)keyEls.ShiftLeft.click();keyEls[nk.code].click();return JSON.stringify({moved:w.pos>p0||!words.includes(w)});})()"));
   check('turning the phone keeps the phone keys and they still type',res.every(r=>r.phone&&r.fits&&r.aspect&&!r.balloon)&&typed.moved,{res,typed});await ctx.close();}
 
+ /* 13: the phone toolbar: lessons open the list (paused), pause toggles, sound toggles both sound and music, all fit in one row */
+ {const ctx=await b.newContext({...devices['iPhone 13']});const pg=await ctx.newPage();pg.on('pageerror',e=>errors.push(e.message));
+  await pg.goto('http://localhost:'+port+'/');await pg.waitForFunction(()=>window.__ev&&window.__ev('!!pad&&WORDS.length>0'));
+  const row=await pg.evaluate(()=>{const h=document.querySelector('header').getBoundingClientRect();return h.height<50&&[...document.querySelectorAll('header .gear')].every(b=>{const r=b.getBoundingClientRect();return r.top>=h.top&&r.bottom<=h.bottom&&r.right<=innerWidth;});});
+  await pg.click('#lessonbtn');await pg.waitForTimeout(200);const L=JSON.parse(await ev(pg,'JSON.stringify({p:PAUSED,list:!document.querySelector("#pausem .plist").hidden})'));
+  await pg.click('#pausem [data-a="back"]');await pg.click('#pausem [data-a="resume"]');await pg.click('#pausebtn');const P1=JSON.parse(await ev(pg,'JSON.stringify(PAUSED)'));await pg.click('#pausebtn');const P2=JSON.parse(await ev(pg,'JSON.stringify(PAUSED)'));
+  await pg.click('#sndbtn');const S=await pg.evaluate(()=>[document.getElementById('sfx').checked,document.getElementById('mus').checked]);
+  check('phone toolbar: one row, lessons, pause, sound',row&&L.p&&L.list&&P1&&!P2&&!S[0]&&!S[1],{row,L,P1,P2,S});await ctx.close();}
+
  check('no page errors',errors.length===0,errors.slice(0,3));
  await b.close();srv.close();fs.rmSync(ROOT,{recursive:true,force:true});const failed=results.filter(x=>!x).length;console.log(failed?failed+' FAILED':'ALL PASS');process.exit(failed?1:0);})();

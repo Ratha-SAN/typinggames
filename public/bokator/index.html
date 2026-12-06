@@ -1,5 +1,5 @@
 <title>Bokator Strike Pixel</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -103,7 +103,7 @@ body.sheet .msheet{display:flex;flex-direction:column;position:fixed;z-index:30;
 @keyframes sheetup{from{transform:translateY(40%);opacity:.4}to{transform:none;opacity:1}}
 .msheet .grab{width:38px;height:4px;border-radius:2px;background:#ffffff30;margin:8px auto 2px}
 .msheet .mhead{display:flex;align-items:center;justify-content:space-between;padding:2px 16px 6px}
-.msheet h2{font-size:18px;margin:0;color:var(--gold);font-weight:700}
+.msheet h2{font-size:18px;margin:0;color:var(--gold);font-weight:700}.msheet h2 .ver{font-size:11px;color:var(--mist);font-weight:400}
 .msheet .mclose{appearance:none;border:0;background:#ffffff14;color:var(--krama-white);width:30px;height:30px;border-radius:50%;font-size:14px}
 .msheet .mbody{overflow:auto;padding:0 14px 14px;display:flex;flex-direction:column;gap:14px}
 .msheet h3{font-size:13px;margin:0 0 7px;color:var(--krama-white);font-weight:600;display:flex;gap:8px;align-items:baseline}
@@ -130,8 +130,9 @@ body.sheet .msheet{display:flex;flex-direction:column;position:fixed;z-index:30;
   .padrow:has(#moves),.notes,h1,.padlabel{display:none}
   .stage{order:1;flex:1 1 auto;min-height:0;width:100%;aspect-ratio:auto;border-radius:0;box-shadow:none}
   header{order:2;flex:none;flex-wrap:nowrap;align-items:center;gap:6px;padding:4px 6px;background:var(--dusk);border-top:1px solid #ffffff14}
-  header .status{font-size:10.5px;gap:8px;margin-left:auto;white-space:nowrap}header .status span{white-space:nowrap}#auto{display:none}
-  .gear{display:block;appearance:none;border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);background:var(--night);color:var(--gold);font-size:17px;width:38px;height:30px;padding:0;cursor:pointer;flex:none}
+  header .status{font-size:10px;gap:6px;margin-left:auto;white-space:nowrap}header .status span:nth-child(3){display:none}header .status span{white-space:nowrap}#auto{display:none}
+  .gear{display:block;appearance:none;border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);background:var(--night);color:var(--gold);font-size:16px;width:36px;height:30px;padding:0;cursor:pointer;flex:none;border-radius:8px}
+  header{gap:5px}
   .padrow:has(#kbd){order:3;flex:none;padding:4px 3px calc(4px + env(safe-area-inset-bottom,0px));background:var(--dusk)}
   .kbd{gap:4px}.krow{gap:3px}.krow .key{max-width:none}.key{height:clamp(32px,5.76svh,47px);font-size:clamp(17px,5vw,23px)}
   .tools{order:4;display:none}
@@ -146,7 +147,7 @@ body.sheet .msheet{display:flex;flex-direction:column;position:fixed;z-index:30;
 <div class="wrap">
   <header>
     <h1>Bokator Strike <span>·</span> pixel edition</h1>
-    <button type="button" class="gear" id="gear" aria-label="Settings">⚙</button><button type="button" class="gear" id="kbmode" aria-label="Use the phone keyboard">📱</button><div class="status"><span>Sliced <b id="score">0</b></span><span>Combo <b id="combo">0</b></span><span>Speed <b id="speed">0</b></span><span class="chip" id="auto">Auto demo</span></div>
+    <button type="button" class="gear" id="gear" aria-label="Settings">⚙</button><button type="button" class="gear" id="pausebtn" aria-label="Pause">⏸</button><button type="button" class="gear" id="lessonbtn" aria-label="Lessons">☰</button><button type="button" class="gear" id="replaybtn" aria-label="Replay">↻</button><button type="button" class="gear" id="sndbtn" aria-label="Sound">🔊</button><button type="button" class="gear" id="kbmode" aria-label="Use the phone keyboard">📱</button><div class="status"><span>Sliced <b id="score">0</b></span><span>Combo <b id="combo">0</b></span><span>Speed <b id="speed">0</b></span><span class="chip" id="auto">Auto demo</span></div>
   </header>
 
   <input id="nat" class="nat" type="text" lang="km" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type here with the phone keyboard">
@@ -1608,7 +1609,7 @@ $('kbmode').addEventListener('click',()=>setKbm(KBM==='phone'?'own':'phone'));
 /* pause: a tap on the game (on a phone) or Esc pauses; opening the settings pauses too. The pause menu offers resume,
    replay (the same level, lesson or training mode from its start), the lesson list, and the settings */
 let PAUSED=false,pauseAt=0;
-function setPaused(on){PAUSED=on;if(on)pauseAt=performance.now();document.body.classList.toggle('paused',on);if(on){showPause('menu');nat.blur();}else{$('pausem').hidden=true;if(KBM==='phone')nat.focus();}}
+function setPaused(on){PAUSED=on;if(on)pauseAt=performance.now();$('pausebtn').textContent=on?'▶':'⏸';document.body.classList.toggle('paused',on);if(on){showPause('menu');nat.blur();}else{$('pausem').hidden=true;if(KBM==='phone')nat.focus();}}
 function showPause(view){const m=$('pausem');m.hidden=false;m.querySelector('.pmenu').hidden=view!=='menu';m.querySelector('.plist').hidden=view!=='list';if(view==='list')fillLessons();}
 function replay(){hp=HP_MAX;koT=0;const v=G.mode?'m'+G.mode:G.phase==='learn'||G.phase==='learnbreak'?(G.lesson?'s'+G.lesson:'r'+(G.row||0)):(G.phase==='boss'?'b':'l')+level;go(v);}
 function go(v){setPaused(false);closeSheet(true);const j=$('jump');j.value=v;j.dispatchEvent(new Event('change'));}
@@ -1620,6 +1621,13 @@ function fillLessons(){const L=$('pausem').querySelector('.plist ul');
     if(a==='resume')setPaused(false);else if(a==='replay')replay();else if(a==='lessons')showPause('list');else if(a==='back')showPause('menu');
     else if(a==='settings'){$('gear').click();}else if(b.dataset.go)go(b.dataset.go);});}
 $('cv').addEventListener('pointerdown',()=>{if(isMobile()&&!PAUSED)setPaused(true);});
+/* toolbar: pause, lessons, replay, sound, keyboard, settings — one tap each */
+$('pausebtn').addEventListener('click',()=>setPaused(!PAUSED));
+$('lessonbtn').addEventListener('click',()=>{if(!PAUSED)setPaused(true);pauseAt=0;showPause('list');});
+$('replaybtn').addEventListener('click',()=>replay());
+function paintSnd(){const on=$('sfx').checked||$('mus').checked;$('sndbtn').textContent=on?'🔊':'🔇';$('sndbtn').setAttribute('aria-label',on?'Sound off':'Sound on');}
+$('sndbtn').addEventListener('click',()=>{const on=!($('sfx').checked||$('mus').checked);for(const id of ['sfx','mus'])if($(id).checked!==on)$(id).click();paintSnd();});
+for(const id of ['sfx','mus'])$(id).addEventListener('change',paintSnd);paintSnd();
 addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();if(document.body.classList.contains('sheet'))closeSheet();else setPaused(!PAUSED);}});
 let natSeen='';   /* text already fed from the box; composing keyboards grow it a character at a time */
 nat.addEventListener('input',e=>{const v=nat.value;if(v.startsWith(natSeen)){const add=v.slice(natSeen.length);if(add)feed(add);}natSeen=v;if(!e.isComposing){nat.value='';natSeen='';}});
@@ -1631,7 +1639,7 @@ function buildSheet(){const sh=document.createElement('div');sh.id='msheet';sh.c
   const opts=[...$('jump').options].filter(o=>o.value),grp=(t,en,f)=>{const L=opts.filter(o=>f(o.value));return L.length?`<section><h3>${t}<small>${en}</small></h3><div class="chips">${L.map(o=>`<button type="button" class="ms-chip" data-go="${o.value}">${goName(o.value)}</button>`).join('')}</div></section>`:'';};
   const seg=(id,t,en,lab)=>`<section><h3>${t}<small>${en}</small></h3><div class="seg" data-for="${id}">${[...$(id).options].map(o=>`<button type="button" data-v="${o.value}">${lab[o.value]||o.text}</button>`).join('')}</div></section>`;
   const sw=(id,t,en)=>`<label class="sw"><span>${t}<small>${en}</small></span><button type="button" role="switch" data-for="${id}"></button></label>`;
-  sh.innerHTML=`<div class="grab"></div><div class="mhead"><h2>ការកំណត់</h2><button type="button" class="mclose" aria-label="Close">✕</button></div><div class="mbody">
+  sh.innerHTML=`<div class="grab"></div><div class="mhead"><h2>ការកំណត់ <small class="ver">v64</small></h2><button type="button" class="mclose" aria-label="Close">✕</button></div><div class="mbody">
     ${grp('ហ្វឹកហាត់','Training',v=>v[0]==='m')}${grp('កម្រិត និងមេទ័ព','Levels and bosses',v=>v[0]==='l'||v[0]==='b')}<section><h3>មេរៀន<small>Lessons</small></h3><ul class="mlist">${opts.filter(o=>/^[sr]/.test(o.value)).map(o=>`<li><button type="button" data-go="${o.value}">${goName(o.value)}</button></li>`).join('')}</ul></section>
     ${seg('dev','ក្ដារចុច','Keyboard',{mac:'Mac',windows:'PC',ios:'iPhone',android:'Android'})}
     ${seg('pxs','រូបភាព','Look',{1:'រលោង',4:'ភីកសែល',6:'ក្រាស់',8:'៨ប៊ីត'})}
