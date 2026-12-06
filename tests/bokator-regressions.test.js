@@ -131,5 +131,11 @@ const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'
   await pg.click('#sndbtn');const S=await pg.evaluate(()=>[document.getElementById('sfx').checked,document.getElementById('mus').checked]);
   check('phone toolbar: one row, lessons, pause, sound',row&&L.p&&L.list&&P1&&!P2&&!S[0]&&!S[1],{row,L,P1,P2,S});await ctx.close();}
 
+ /* 14: an upright phone throws words lower (85% of the height) and pulls them down faster */
+ {const ctx=await b.newContext({...devices['iPhone 13']});const pg=await ctx.newPage();pg.on('pageerror',e=>errors.push(e.message));
+  await pg.goto('http://localhost:'+port+'/');await pg.waitForFunction(()=>window.__ev&&window.__ev('!!pad&&WORDS.length>0'));await pg.waitForTimeout(600);
+  const r=JSON.parse(await ev(pg,"(()=>{let top=1e9;for(let i=0;i<40;i++){words.length=0;spawnWord({txt:'ក'});const w=words[0];const apexY=w.y-w.vy*w.vy/(2*GRAV);top=Math.min(top,apexY);}words.length=0;return JSON.stringify({grav:GRAV,k:THROWK,top:Math.round(top),ground:GROUND,H,W});})()"));
+  check('upright phone: lower throws, faster fall',r.H>r.W&&r.grav>480&&r.k===.85&&r.top>=40+0.15*(r.ground-200-40)-1,r);await ctx.close();}
+
  check('no page errors',errors.length===0,errors.slice(0,3));
  await b.close();srv.close();fs.rmSync(ROOT,{recursive:true,force:true});const failed=results.filter(x=>!x).length;console.log(failed?failed+' FAILED':'ALL PASS');process.exit(failed?1:0);})();

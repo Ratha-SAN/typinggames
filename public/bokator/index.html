@@ -60,27 +60,29 @@ h1,.status,.mv,.chip,.padlabel,.tools{font-family:"Silkscreen","Kantumruy Pro",m
 .mv,.key,.stage,.chip{border-radius:0!important}
 /* phone keyboards (iPhone, Android): InkBow's shape — 12 keys across, a centred row of 10, a function row — in the game's
    night colours: raised rounded keys of dusk violet, cream letters, a gold-and-krama-red ring on the key to press next */
-.kbd.phone{--kw:calc((100% - 11*var(--kg,4px))/12);gap:6px;padding:2px 0}
+.kbd.phone{--kw:calc((100% - 11*var(--kg,4px))/12);gap:6px;padding:4px 2px;background:linear-gradient(#0f0b1d,#0b0816);border-radius:12px;box-shadow:inset 0 1px 0 #e3b45630}
+/* Night Lacquer: violet lacquer tiles seated in a darker bed, a light edge on top, a hairline of gold leaf, bone glyphs, gold
+   assay marks in the corner; the key to press next is gilded with one red thread */
 .kbd.phone .krow{gap:var(--kg,4px);justify-content:center}
 .kbd.phone .krow .key{flex:0 0 var(--kw);max-width:none}
-.kbd.phone .key{border-radius:7px!important;background:linear-gradient(#2d2655,#201a40);border:1px solid #f2b5442b;box-shadow:0 2px 0 #08061a,inset 0 1px 0 #ffffff14;
-  color:var(--krama-white);font-family:"Kantumruy Pro",var(--font-ui);transition:transform .06s,box-shadow .06s}
+.kbd.phone .key{border:0;border-radius:8px!important;background:linear-gradient(180deg,#2c234b 0%,#1e1838 100%);color:#efe4cc;
+  box-shadow:inset 0 1px 0 #ffecc824,inset 0 0 0 1px #e3b45629,0 2px 0 #05030b,0 4px 8px #0007;font-family:"Kantumruy Pro",var(--font-ui);transition:transform .06s,box-shadow .06s}
 .kbd.phone .key::before{display:none}
-.kbd.phone .key:active{transform:translateY(2px);box-shadow:0 0 0 #08061a}
-.kbd.phone .key small{right:3px;top:2px;font-size:9px;color:#a59fc4b0}
-.kbd.phone .key[data-hint]{background:linear-gradient(#5a4516,#3b2c10);border:2px solid var(--krama-red);box-shadow:0 2px 0 #08061a,0 0 10px #f2b54466;color:#ffe9a0}
-.kbd.phone .key[data-hint][data-flick] small{color:#ffe9a0;font-weight:700}   /* flick up for the corner letter */
-.kpop{position:fixed;z-index:40;pointer-events:none;display:none;filter:drop-shadow(0 4px 8px #000a)}
+.kbd.phone .key b{font-weight:400}
+.kbd.phone .key:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #ffecc814,inset 0 0 0 1px #e3b45629,0 0 0 #05030b}
+.kbd.phone .key small{right:4px;top:2px;font-size:9px;color:#e3b4569e;font-weight:300}
+.kbd.phone .key[data-hint]{background:linear-gradient(180deg,#f6d688 0%,#dcab4f 55%,#bb8730 100%);color:#1c1306;box-shadow:inset 0 1px 0 #fff6d8b0,inset 0 0 0 1px #7a521a80,0 2px 0 #3b2508,0 0 14px #e3b45655}
+.kbd.phone .key[data-hint]::after{content:"";position:absolute;left:26%;right:26%;bottom:4px;height:2px;border-radius:1px;background:#d8303a}
+.kbd.phone .key[data-hint] small{color:#5a3c10}
+.kbd.phone .key[data-hint][data-flick] small{color:#1c1306;font-weight:700}   /* flick up for the corner letter */
+.kbd.phone .key[data-on]{background:linear-gradient(180deg,#7a2232,#55141f);color:#ffe9a6;box-shadow:inset 0 1px 0 #ffffff22,inset 0 0 0 1px #d8303a88,0 2px 0 #05030b}
+.kbd.phone .fnrow .key.fn{flex:0 0 calc(var(--kw)*var(--u,1) + var(--kg,4px)*(var(--u,1) - 1));background:linear-gradient(180deg,#1c1633,#151029);color:#e3b456;font-size:13px;display:flex;align-items:center;justify-content:center}
+.kbd.phone .fnrow .key .sp{font-size:13px;color:#8f86ad;letter-spacing:0}.kbd.phone .key svg{display:block}
+.kpop{position:fixed;z-index:40;pointer-events:none;display:none;filter:drop-shadow(0 6px 10px #000b)}
 .kpop.on{display:block}
-.kpop::before{content:"";position:absolute;inset:0 0 auto 0;height:58%;border-radius:12px;background:linear-gradient(#3a3168,#2a2350);border:1px solid #f2b54455;border-bottom:0}
-.kpop::after{content:"";position:absolute;bottom:0;left:calc(var(--kx) - var(--kw)/2);width:var(--kw);height:44%;border-radius:0 0 7px 7px;background:#2a2350;border:1px solid #f2b54455;border-top:0}
-.kpop span{position:absolute;inset:0 0 auto 0;height:58%;display:flex;align-items:center;justify-content:center;z-index:1;font-family:"Kantumruy Pro",var(--font-ui);font-size:30px;color:#ffe9a0}
-.kbd.phone .key[data-on]{background:linear-gradient(#6a1d2a,#4a1420);border-color:#e0313b88}
-.kbd.phone .fnrow .key.fn{flex:0 0 calc(var(--kw)*var(--u,1) + var(--kg,4px)*(var(--u,1) - 1));color:var(--gold);font-size:13px;display:flex;align-items:center;justify-content:center}
-.kbd.phone .fnrow .key .sp{font-size:13px;color:var(--mist)}.kbd.phone .key svg{display:block}
-.kbd.phone .kbar{flex:1 1 auto;display:flex;align-items:center;justify-content:center;border-radius:7px;background:#0e0b1ccc;border:1px solid #f2b54433;
-  color:var(--mist);font-family:"Kantumruy Pro",var(--font-ui);font-size:clamp(16px,4.6vw,22px);letter-spacing:.02em;min-width:0;overflow:hidden;white-space:nowrap}
-.kbd.phone .kbar b{color:var(--gold);font-weight:600}
+.kpop::before{content:"";position:absolute;inset:0 0 auto 0;height:58%;border-radius:14px;background:linear-gradient(180deg,#352b5c,#2a2250);box-shadow:inset 0 0 0 1px #e3b45666,inset 0 1px 0 #ffecc830}
+.kpop::after{content:"";position:absolute;bottom:0;left:calc(var(--kx) - var(--kw)/2);width:var(--kw);height:46%;border-radius:0 0 8px 8px;background:linear-gradient(180deg,#2a2250,#1e1838);box-shadow:inset 1px 0 0 #e3b45666,inset -1px 0 0 #e3b45666,inset 0 -1px 0 #e3b45666}
+.kpop span{position:absolute;inset:0 0 auto 0;height:58%;display:flex;align-items:center;justify-content:center;z-index:1;font-family:"Kantumruy Pro",var(--font-ui);font-size:34px;color:#ffe9a6}
 .kbd.phone .key.wide::after{content:none!important}.kbd.phone .krow .key.wide{font-size:20px!important}.kbd.phone .key small{display:block!important}
 .pausem{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#0b0818b3;backdrop-filter:blur(3px);font-family:"Kantumruy Pro",var(--font-ui)}
 .pausem[hidden]{display:none}
@@ -142,6 +144,16 @@ body.sheet .msheet{display:flex;flex-direction:column;position:fixed;z-index:30;
 }
 @media (pointer:coarse) and (orientation:landscape) and (max-height:540px){header .status{font-size:10px}.key{height:clamp(23px,6.3svh,32px);font-size:15px}.kbd.phone{gap:3px}.key small{display:none}}
 .mv small{font-family:"Kantumruy Pro",sans-serif}
+/* phones: all text and key letters 15% larger */
+@media (pointer:coarse),(max-width:760px){
+  .key{font-size:clamp(19.5px,5.75vw,26.5px)}.kbd.phone .key small{font-size:10.5px}
+  .kbd.phone .fnrow .key.fn,.kbd.phone .fnrow .key .sp{font-size:15px}.kbd.phone .key svg{width:23px;height:23px}
+  header .status{font-size:11.5px}.gear{font-size:18.5px}
+  .msheet h2{font-size:20.5px}.msheet h3{font-size:15px}.msheet h3 small,.msheet .sw small{font-size:12.5px}.msheet .ms-chip,.msheet .seg button{font-size:15px}
+  .msheet .sw{font-size:16px}.msheet .mlist button{font-size:16px}
+  .pcard h2{font-size:23px}.pmenu button{font-size:17px}.pcard h2 small,.pmenu button small,.plist small{font-size:12.5px}.plist li button{font-size:16px}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:540px){.key{font-size:17px}}
 </style>
 
 <div class="wrap">
@@ -514,7 +526,7 @@ function bladeOf(side){const c=meta.clips[F.clip],ft=Math.min(c.frames-1,F.t*fps
 
 /* ---------- thrown words and letters ---------- */
 const words=[],shots=[],parts=[],halves=[];let shake=0,stop=0,score=0,combo=0,spawnT=0.4,flash=0,deck=[],missT=0;
-const GRAV=480,LETTERS='កខគឃងចឆជញដតថទនបពភមយរលវសហអ'.split('');
+let GRAV=480;const LETTERS='កខគឃងចឆជញដតថទនបពភមយរលវសហអ'.split('');
 const FONT_W='54px Moul, "Kantumruy Pro", serif';
 /* levels: a new level every 15 destroyed words or letters. Level 1 deals only words of 3-4 typing units;
    from level 2 on, the full list (2-5). Single letters (the bouncing balls) come at every level */
@@ -636,8 +648,8 @@ function spawnWord(o){if(!o&&words.filter(w=>!w.doomed).length>=(PACE>1.2?4:3))r
   // a natural toss: launched fast, slows to a hang high up, then falls faster and faster.
   // Apex 40-200 px from the top; one throw in three goes right up to the top edge (40-60 px)
   const apex=Math.random()<.33?40+Math.random()*20:40+Math.random()*160;
-  if(r<.6){x=camX+160+Math.random()*(W-320);y=GROUND+60;vx=(Math.random()-.5)*220;vy=-Math.sqrt(2*GRAV*(y-apex));burst(x,GROUND-4,10,.45);}   // up from the ground, anywhere
-  else{const left=r<.8;x=left?camX-60:camX+W+60;y=GROUND-40-Math.random()*160;vx=(left?1:-1)*(230+Math.random()*170);vy=-Math.sqrt(2*GRAV*(y-apex));}   // tossed in from a side
+  if(r<.6){x=camX+160+Math.random()*(W-320);y=GROUND+60;vx=(Math.random()-.5)*220;vy=-Math.sqrt(2*GRAV*(y-apex)*THROWK);burst(x,GROUND-4,10,.45);}   // up from the ground, anywhere
+  else{const left=r<.8;x=left?camX-60:camX+W+60;y=GROUND-40-Math.random()*160;vx=(left?1:-1)*(230+Math.random()*170);vy=-Math.sqrt(2*GRAV*Math.max(0,y-apex)*THROWK);}   // tossed in from a side
   if(o&&o.x!=null){x=o.x;y=o.y;vx=o.vx;vy=o.vy;}
   words.push({txt,en,u:units(txt),pos:0,x,y,vx,vy,spin:vx*.004+(Math.random()-.5)*.4,rot:0,width,doomed:false,shake:0,lit:0,boss:!!(o&&o.boss)});return true;}
 /* ---------- bosses: one per level, from Khmer myth. Each holds a number of gold boss words (its health bar); destroying
@@ -655,7 +667,7 @@ const WATER=['#06141f','#0b2f45','#145a78','#2aa0b8','#7fe0e8','#e8ffff'],VIOLET
 const ELEM={yeak:['#1a1008','#3d2810','#7a5020','#c08a40','#f0c878','#fff0c8'],naga:WATER,krut:['#2a0a08','#7a2010','#c0461a','#f2b544','#ffe9a0','#ffffff'],
   reahu:VIOLET,dark:RAD};
 /* on a small screen the canvas is drawn small: the HUD grows so its text stays readable */
-let hudK=1,hudKT=0;function hudScale(){if(clock-hudKT>1){hudKT=clock;const r=$('cv').getBoundingClientRect().width||W;hudK=Math.max(1,Math.min(2.2,W/r*.62));}return hudK;}
+let hudK=1,hudKT=0;function hudScale(){if(clock-hudKT>1){hudKT=clock;const r=$('cv').getBoundingClientRect().width||W;hudK=Math.max(1,Math.min(2.6,W/r*.62*(isMobile()?1.15:1)));   /* phones: 15% larger */}return hudK;}
 const KD=n=>String(n).replace(/\d/g,d=>'០១២៣៤៥៦៧៨៩'[d]);   // Khmer digits
 /* on-screen move labels in Khmer; anything without a Khmer name is not shown */
 const KH_MV={'jab':'ដាល់ស្រាល','straight':'ដាល់ត្រង់','cross':'ដាល់ឆ្លង','uppercut':'ដាល់ពីក្រោម','hammer fist':'កណ្ដាប់ដៃញញួរ','double hammer':'កណ្ដាប់ដៃញញួរពីរ',
@@ -680,8 +692,10 @@ function bossWordOld(){const lo=Math.max(2,HI[level]-1),hi=Math.max(2,HI[level])
 let D=null,lightR=0;   // the Dark Self, and Reahu's light radius (0 = no darkness)
 /* change the view's size: the world keeps its scale, the window onto it grows or shrinks. Everything that hangs off
    the ground moves with it; caches drawn at the old size are rebuilt */
+let THROWK=1;
 function setView(w,h){w=Math.round(w);h=Math.round(h);if(w===W&&h===H)return;const dG=(h-120)-GROUND;
-  W=w;H=h;GROUND=h-120;CAM0=(WORLD-W)/2;MOONX=Math.round(W-300);   /* the moon stays in the top right whatever the width */
+  W=w;H=h;GROUND=h-120;GRAV=H>W?480*1.35:480;THROWK=H>W?.85:1;   /* an upright phone: words go 15% less high and fall faster */
+CAM0=(WORLD-W)/2;MOONX=Math.round(W-300);   /* the moon stays in the top right whatever the width */
   off.width=W;off.height=H;for(const L of [LB,LF,LX,LT]){L.c.width=W;L.c.height=H;}cv.width=W;cv.height=H;
   for(const k in FXF)delete FXF[k];CLOUD=null;if(bg)bg=makeBg();
   for(const a of [words,halves,shots,dmgTexts])for(const o of a)if(o&&o.y!=null)o.y+=dG;
@@ -1639,7 +1653,7 @@ function buildSheet(){const sh=document.createElement('div');sh.id='msheet';sh.c
   const opts=[...$('jump').options].filter(o=>o.value),grp=(t,en,f)=>{const L=opts.filter(o=>f(o.value));return L.length?`<section><h3>${t}<small>${en}</small></h3><div class="chips">${L.map(o=>`<button type="button" class="ms-chip" data-go="${o.value}">${goName(o.value)}</button>`).join('')}</div></section>`:'';};
   const seg=(id,t,en,lab)=>`<section><h3>${t}<small>${en}</small></h3><div class="seg" data-for="${id}">${[...$(id).options].map(o=>`<button type="button" data-v="${o.value}">${lab[o.value]||o.text}</button>`).join('')}</div></section>`;
   const sw=(id,t,en)=>`<label class="sw"><span>${t}<small>${en}</small></span><button type="button" role="switch" data-for="${id}"></button></label>`;
-  sh.innerHTML=`<div class="grab"></div><div class="mhead"><h2>ការកំណត់ <small class="ver">v64</small></h2><button type="button" class="mclose" aria-label="Close">✕</button></div><div class="mbody">
+  sh.innerHTML=`<div class="grab"></div><div class="mhead"><h2>ការកំណត់ <small class="ver">v65</small></h2><button type="button" class="mclose" aria-label="Close">✕</button></div><div class="mbody">
     ${grp('ហ្វឹកហាត់','Training',v=>v[0]==='m')}${grp('កម្រិត និងមេទ័ព','Levels and bosses',v=>v[0]==='l'||v[0]==='b')}<section><h3>មេរៀន<small>Lessons</small></h3><ul class="mlist">${opts.filter(o=>/^[sr]/.test(o.value)).map(o=>`<li><button type="button" data-go="${o.value}">${goName(o.value)}</button></li>`).join('')}</ul></section>
     ${seg('dev','ក្ដារចុច','Keyboard',{mac:'Mac',windows:'PC',ios:'iPhone',android:'Android'})}
     ${seg('pxs','រូបភាព','Look',{1:'រលោង',4:'ភីកសែល',6:'ក្រាស់',8:'៨ប៊ីត'})}
