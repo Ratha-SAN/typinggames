@@ -1,0 +1,30 @@
+# Runs the InkBow browser tests on every pull request that touches the game, so a change that breaks the lessons,
+# the Mac/PC keyboards or the phone layout cannot slip in unnoticed.
+name: InkBow tests
+on:
+  pull_request:
+    paths:
+      - 'public/inkbow.html'
+      - 'public/nida-layouts.js'
+      - 'tests/inkbow-*.js'
+      - '.github/workflows/inkbow-tests.yml'
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-24.04 # Playwright 1.57 has no Chromium build for ubuntu-latest (26.04) yet
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium
+        run: |
+          npm install -g playwright@1.57.0
+          npx -y playwright@1.57.0 install --with-deps chromium
+      - name: Desktop keyboards, phone layout
+        run: node tests/inkbow-desktop.test.js
+      - name: Learn (letter course, grown-up look, kid voice)
+        run: node tests/inkbow-learn.test.js
+      - name: Lesson flow (steady stream, orientation speed, rotation, round roll-over)
+        run: node tests/inkbow-lesson-flow.test.js
