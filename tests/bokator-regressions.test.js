@@ -59,5 +59,22 @@ const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'
   const fits=await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#kbd').getBoundingClientRect().bottom<=innerHeight+1);
   check(dname+': game and keyboard fit the screen',fits);await ctx.close();}
 
+ /* 9: phone layout: the game fills the screen from the top to the toolbar, the toolbar sits on the keyboard, in portrait
+    and landscape; the phone's own keyboard mode hides the game keyboard and types through the hidden text box */
+ for(const dname of ['iPhone 13','iPhone 13 landscape']){
+  const ctx=await b.newContext({...devices[dname]});const pg=await ctx.newPage();pg.on('pageerror',e=>errors.push(e.message));
+  await pg.goto('http://localhost:'+port+'/');await pg.waitForFunction(()=>window.__ev&&window.__ev('!!pad&&WORDS.length>0'));await pg.waitForTimeout(600);
+  const L=await pg.evaluate(()=>{const r=q=>document.querySelector(q).getBoundingClientRect(),cv=document.getElementById('cv'),st=r('.stage'),hd=r('header'),kb=r('#kbd');
+    return {portrait:innerHeight>innerWidth,top:Math.round(st.top),stageBottom:Math.round(st.bottom),headTop:Math.round(hd.top),headBottom:Math.round(hd.bottom),kbdTop:Math.round(kb.top),kbdBottom:Math.round(kb.bottom),vh:innerHeight,
+      cvAspect:+(cv.height/cv.width).toFixed(3),stageAspect:+(st.height/st.width).toFixed(3)};});
+  check(dname+': game from the top to the toolbar, toolbar on the keyboard',L.top<=1&&Math.abs(L.stageBottom-L.headTop)<=2&&L.headBottom<=L.kbdTop+6&&L.kbdBottom<=L.vh+1,L);
+  check(dname+': the view takes the screen shape (no stretching)',Math.abs(L.cvAspect-L.stageAspect)<.02&&(L.portrait?L.cvAspect>1:L.cvAspect<1),L);
+  await pg.click('#kbmode');await pg.waitForTimeout(400);
+  const N=JSON.parse(await ev(pg,"JSON.stringify({focus:document.activeElement===nat,kbdHidden:getComputedStyle(document.querySelector('#kbd').parentElement).display==='none'})"));
+  await pg.click('#gear');await jump(pg,'mpairs');await pg.waitForFunction(()=>window.__ev('!!active()'),null,{timeout:8000}).catch(()=>{});
+  const T=JSON.parse(await ev(pg,"(()=>{const w=active();if(!w)return JSON.stringify({none:1});for(const u of w.u){nat.value+=u;nat.dispatchEvent(new InputEvent('input',{data:u,inputType:'insertText'}));}return JSON.stringify({word:w.txt,done:w.pos>=w.u.length,box:nat.value});})()"));
+  check(dname+': phone keyboard mode types through the text box',N.focus&&N.kbdHidden&&T.done===true&&T.box==='',{...N,...T});
+  await ctx.close();}
+
  check('no page errors',errors.length===0,errors.slice(0,3));
  await b.close();srv.close();fs.rmSync(ROOT,{recursive:true,force:true});const failed=results.filter(x=>!x).length;console.log(failed?failed+' FAILED':'ALL PASS');process.exit(failed?1:0);})();

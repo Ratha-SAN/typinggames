@@ -1,5 +1,5 @@
 <title>Bokator Strike Pixel</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -58,38 +58,35 @@ canvas{display:block;width:100%;height:100%;touch-action:manipulation;image-rend
 @media (max-width:620px){.krow{gap:3px}.kbd{gap:3px}.key{height:42px;font-size:18px;border-radius:4px}.key small{display:none}.krow .key.wide{font-size:0}.krow .key.wide::after{content:'⇧';font-size:18px}}
 h1,.status,.mv,.chip,.padlabel,.tools{font-family:"Silkscreen","Kantumruy Pro",monospace}
 .mv,.key,.stage,.chip{border-radius:0!important}
-/* phones and tablets: an app-like screen, game on top and the keyboard filling the rest. Settings sit behind the gear button */
-.gear{display:none}
+/* phones and tablets: an app screen. The game fills everything from the top down to the toolbar; the toolbar sits on the
+   keyboard (this game's own, or the phone's built-in one). Settings open above the toolbar from the gear */
+.gear,.nat{display:none}
 @media (pointer:coarse),(max-width:760px){
-  html,body{overflow-x:hidden}body{margin:0;padding:0 max(6px,env(safe-area-inset-right,0px)) 0 max(6px,env(safe-area-inset-left,0px))}
-  .wrap{min-height:100svh;gap:6px;padding-top:env(safe-area-inset-top,0px)}
-  .padrow:has(#moves),.notes,h1{display:none}
-  header{flex-wrap:nowrap;align-items:center;padding-top:4px}header .status{font-size:10.5px;gap:8px}
-  .gear{display:block;appearance:none;border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);background:var(--dusk);color:var(--gold);font-size:18px;width:36px;height:30px;padding:0;cursor:pointer}
-  .tools{display:none}body.showtools .tools{display:flex;position:fixed;z-index:20;left:8px;right:8px;top:44px;background:var(--dusk);border:1px solid #ffffff22;padding:12px;font-size:13px;gap:10px 16px}
-  .padrow:has(#kbd){flex:1;display:flex;flex-direction:column;gap:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
-  .padlabel{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .kbd{flex:1;justify-content:flex-end;gap:5px}.krow{gap:4px}.krow .key{max-width:none}.key{height:auto;min-height:44px;max-height:70px;flex:1 1 0;font-size:22px}.krow{flex:1 1 0;max-height:70px}
+  html,body{overflow:hidden;overscroll-behavior:none}body{margin:0;padding:0}
+  .wrap{position:fixed;left:0;right:0;top:0;height:var(--app-h,100svh);max-width:none;gap:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);box-sizing:border-box}
+  .padrow:has(#moves),.notes,h1,.padlabel{display:none}
+  .stage{order:1;flex:1 1 auto;min-height:0;width:100%;aspect-ratio:auto;border-radius:0;box-shadow:none}
+  header{order:2;flex:none;flex-wrap:nowrap;align-items:center;gap:6px;padding:4px 6px;background:var(--dusk);border-top:1px solid #ffffff14}
+  header .status{font-size:10.5px;gap:8px;margin-left:auto;white-space:nowrap}header .status span{white-space:nowrap}#auto{display:none}
+  .gear{display:block;appearance:none;border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);background:var(--night);color:var(--gold);font-size:17px;width:38px;height:30px;padding:0;cursor:pointer;flex:none}
+  .padrow:has(#kbd){order:3;flex:none;padding:4px 3px calc(4px + env(safe-area-inset-bottom,0px));background:var(--dusk)}
+  .kbd{gap:4px}.krow{gap:3px}.krow .key{max-width:none}.key{height:clamp(36px,6.4svh,52px);font-size:clamp(17px,5vw,24px)}
+  .tools{order:4;display:none}
+  body.showtools .tools{display:flex;position:fixed;z-index:20;left:8px;right:8px;bottom:var(--tools-b,50%);max-height:60vh;overflow:auto;background:var(--dusk);border:1px solid #ffffff22;padding:12px;font-size:13px;gap:10px 16px}
+  body.native .padrow:has(#kbd){display:none}
+  .nat{display:block;position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;caret-color:transparent}
 }
-/* phone held upright: full-width game, keyboard keys grow to fill the lower half */
-@media (pointer:coarse) and (orientation:portrait),(max-width:760px) and (orientation:portrait){.stage{width:100%}}
-/* phone on its side: no header, the game as tall as the space above a compact keyboard allows */
-@media (pointer:coarse) and (orientation:landscape) and (max-height:540px){
-  header .status{display:none}header{position:fixed;top:6px;right:max(8px,env(safe-area-inset-right,0px));z-index:21}
-  .wrap{gap:4px;height:100svh;min-height:0}.padlabel{display:none}
-  .stage{width:auto;height:calc(100svh - 156px - env(safe-area-inset-bottom,0px));aspect-ratio:16/9;margin:0 auto;flex:none}
-  .kbd{flex:none;gap:3px}.krow{gap:3px;flex:none}.key{min-height:0;height:35px;font-size:18px}.key small{display:none}
-}
-
+@media (pointer:coarse) and (orientation:landscape) and (max-height:540px){header .status{font-size:10px}.key{height:clamp(28px,8.5svh,40px);font-size:16px}.key small{display:none}}
 .mv small{font-family:"Kantumruy Pro",sans-serif}
 </style>
 
 <div class="wrap">
   <header>
     <h1>Bokator Strike <span>·</span> pixel edition</h1>
-    <button type="button" class="gear" id="gear" aria-label="Settings">⚙</button><div class="status"><span>Sliced <b id="score">0</b></span><span>Combo <b id="combo">0</b></span><span>Speed <b id="speed">0</b></span><span class="chip" id="auto">Auto demo</span></div>
+    <button type="button" class="gear" id="gear" aria-label="Settings">⚙</button><button type="button" class="gear" id="kbmode" aria-label="Use the phone keyboard">📱</button><div class="status"><span>Sliced <b id="score">0</b></span><span>Combo <b id="combo">0</b></span><span>Speed <b id="speed">0</b></span><span class="chip" id="auto">Auto demo</span></div>
   </header>
 
+  <input id="nat" class="nat" type="text" lang="km" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type here with the phone keyboard">
   <div class="stage"><canvas id="cv" width="1280" height="720" aria-label="Bokator fighter running and flipping to slice thrown Khmer words"></canvas></div>
 
   <div class="padrow">
@@ -262,12 +259,12 @@ function shatter(w,ang){const B=8,cw=Math.ceil((w.width+20)/B),ch=Math.ceil(80/B
   const d=shX.getImageData(0,0,cw,ch).data;
   for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){const a=d[(y*cw+x)*4+3];if(a<60)continue;const bx=w.x+(x-cw/2)*B,by=w.y+(y-ch/2)*B,side=Math.sign(Math.sin(ang)*(bx-w.x)-Math.cos(ang)*(by-w.y))||1;
     blocks.push({x:bx,y:by,vx:(bx-w.x)*3+side*Math.sin(ang)*-160+(Math.random()-.5)*120,vy:-200+side*Math.cos(ang)*120-Math.random()*200,s:B,age:0,rot:0,life:1.1+Math.random()*.6,c:Math.random()<.25?'#fbf3e6':Math.random()<.3?'#e0313b':'#f2b544'});}}
-const W=1280,H=720,GROUND=600,SC=1.62,CHX=250;
+let W=1280,H=720,GROUND=600;const SC=1.62,CHX=250;   /* W, H and GROUND change on phones: the view fills the screen */
 off.width=W;off.height=H;
 const mkL=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;const lc=document.createElement('canvas');
   return {c,g:c.getContext('2d'),lc,lg:lc.getContext('2d',{willReadFrequently:true})};};
 const LB=mkL(),LF=mkL(),LX=mkL(),LT=mkL();
-const MOONX=980,WORLD=12000;let camInit=0,camX=0,camOX=0,camOY=0,PAR=null;
+let MOONX=980;const WORLD=12000;let camInit=0,camX=0,camOX=0,camOY=0,PAR=null;
 const C={red:'#e0313b',white:'#fbf3e6',gold:'#f2b544',ink:'#120f24'};
 let WORDS=[],NIDA=null;   // loaded from sprites/words.json (the repo's word list, 2-5 letters) and sprites/nida.json
 const POOL='កខគឃងចឆជឈញដឋឌឍណតថទធនបផពភមយរលវសហឡអ'.split('').concat(['ា','ិ','ី','ឹ','ឺ','ុ','ូ','ើ','េ','ែ','ៃ','ោ','ៅ','ំ','ះ','់','្ក','្រ','្យ','្ល','្ម','្ទ']);
@@ -283,7 +280,7 @@ const show=u=>isMark(u)?'◌'+u:u;
 /* ---------- background, drawn once ---------- */
 /* the stage is a world 2.5 screens wide (WORLD px); the camera follows him. Parallax: six layers slide at their own rate,
    so each is as wide as the screen plus its share of the world (far layers barely move, near ones a lot). Far layers are hazier */
-const PAD=130,CAM0=(WORLD-W)/2;
+const PAD=130;let CAM0=(WORLD-W)/2;
 const LW=f=>Math.ceil(W+(WORLD-W)*f)+2*PAD;
 /* scenery silhouettes (generated with Tripo text-to-image as black shapes, cut out to alpha), tinted per depth.
    The stage runs as one continuous country: rice fields, a lake and a farm at the west end, a stilt village with palms
@@ -610,6 +607,18 @@ function bossWord(){const lo=Math.max(2,HI[level]-1),hi=Math.max(3,HI[level]+1),
   let pool=CONFUSED.filter(fit).concat(WORDS.filter(w=>CONF_RE.test(w)&&fit(w)));if(!pool.length)pool=WORDS.filter(fit);return pool[Math.floor(Math.random()*pool.length)];}
 function bossWordOld(){const lo=Math.max(2,HI[level]-1),hi=Math.max(2,HI[level]);const pool=WORDS.filter(w=>{const n=units(w).length;return n>=lo&&n<=hi;});return pool[Math.floor(Math.random()*pool.length)];}
 let D=null,lightR=0;   // the Dark Self, and Reahu's light radius (0 = no darkness)
+/* change the view's size: the world keeps its scale, the window onto it grows or shrinks. Everything that hangs off
+   the ground moves with it; caches drawn at the old size are rebuilt */
+function setView(w,h){w=Math.round(w);h=Math.round(h);if(w===W&&h===H)return;const dG=(h-120)-GROUND;
+  W=w;H=h;GROUND=h-120;CAM0=(WORLD-W)/2;MOONX=Math.round(W-300);   /* the moon stays in the top right whatever the width */
+  off.width=W;off.height=H;for(const L of [LB,LF,LX,LT]){L.c.width=W;L.c.height=H;}cv.width=W;cv.height=H;
+  for(const k in FXF)delete FXF[k];CLOUD=null;if(bg)bg=makeBg();
+  for(const a of [words,halves,shots,dmgTexts])for(const o of a)if(o&&o.y!=null)o.y+=dG;
+  for(const o of balls){o.y+=dG;if(o.body)o.body.setTranslation({x:o.x/PM,y:o.y/PM},true);}
+  for(const o of blocks)phyDel(o);blocks.length=0;parts.length=0;
+  if(boss&&boss.y!=null&&!BL[boss.type].ground)boss.y+=dG;
+  for(const [b,dy] of RWG){const t=b.translation();b.setTranslation({x:t.x,y:GROUND/PM+dy},true);}
+  camInit=0;padFor='';}
 function moonX(){return MOONX+(CAM0-camX)*.04+camX;}   // where the moon is, in world x
 function startBoss(){const type=BOSSES[Math.min(level,5)-1],I=BINFO[type];
   boss={type,x:camX+W/2,y:-260,hp:I.hp,max:I.hp,t:0,state:'enter',throwT:1.6,minT:2.5,mouth:0,hurtT:0,cracks:[],dieT:0,head:0,vx:260,aura:null};
@@ -1113,8 +1122,9 @@ function destroyFx(w){const n=w.u.length;
    (the hero's aim predicts them). 1 m = 50 px; without Rapier the old hand-written motion is used ---------- */
 const PM=50;let RW=null,RR=null,phyN=0;const PHY_MAX=240;
 function phyInit(){if(RW||!window.RAPIER)return;RR=window.RAPIER;RW=new RR.World({x:0,y:GRAV*1.4/PM});
-  const g=RW.createRigidBody(RR.RigidBodyDesc.fixed().setTranslation(WORLD/2/PM,GROUND/PM+1));RW.createCollider(RR.ColliderDesc.cuboid(WORLD/2/PM+4,1).setFriction(.8),g);
-  for(const x of[0,WORLD]){const wb=RW.createRigidBody(RR.RigidBodyDesc.fixed().setTranslation(x/PM+(x?1:-1),GROUND/PM-10));RW.createCollider(RR.ColliderDesc.cuboid(1,12),wb);}}
+  const g=RW.createRigidBody(RR.RigidBodyDesc.fixed().setTranslation(WORLD/2/PM,GROUND/PM+1));RWG.length=0;RWG.push([g,1]);RW.createCollider(RR.ColliderDesc.cuboid(WORLD/2/PM+4,1).setFriction(.8),g);
+  for(const x of[0,WORLD]){const wb=RW.createRigidBody(RR.RigidBodyDesc.fixed().setTranslation(x/PM+(x?1:-1),GROUND/PM-10));RW.createCollider(RR.ColliderDesc.cuboid(1,12),wb);RWG.push([wb,-10]);}}
+const RWG=[];   /* the ground and side walls, moved when the view changes height */
 addEventListener('rapier',phyInit);
 function phyAdd(o,{r,hw,hh,rest=.3,fric=.7,dens=1,vx=0,vy=0,rot=0,vr=0}){if(!RW||phyN>=PHY_MAX)return false;
   const b=RW.createRigidBody(RR.RigidBodyDesc.dynamic().setTranslation(o.x/PM,o.y/PM).setRotation(rot).setLinvel(vx/PM,vy/PM).setAngvel(vr).setCcdEnabled(true).setLinearDamping(.05));
@@ -1471,7 +1481,24 @@ function tick(now){let dt=Math.min(.05,(now-last)/1000);last=now;lastDt=dt;
 document.getElementById('pxs').addEventListener('change',e=>{PX=+e.target.value;});
 /* jump straight to a level or its boss: clears the stage and starts there */
 $('dev').value=DEV;$('dev').addEventListener('change',e=>{DEV=e.target.value;try{localStorage.setItem('bk_dev',DEV);}catch(err){}shiftOn=false;buildKbd();e.target.blur();});
-$('gear').addEventListener('click',()=>document.body.classList.toggle('showtools'));
+/* phones: the game fills the screen from the top down to the toolbar; portrait gets a tall view, landscape a wide one */
+const isMobile=()=>matchMedia('(pointer:coarse),(max-width:760px)').matches;
+function fitView(){if(!isMobile()){setView(1280,720);return;}const r=$('cv').parentElement.getBoundingClientRect();if(r.width<50||r.height<50)return;
+  const a=r.height/r.width;if(a>=.75)setView(720,Math.min(2200,720*a));else{const h=Math.max(560,1280*a);setView(Math.min(2600,h/a),h);}}
+function appHeight(){const vv=window.visualViewport;document.documentElement.style.setProperty('--app-h',Math.round(vv?vv.height:innerHeight)+'px');if(isMobile())scrollTo(0,0);}
+let fitT=0;const refit=()=>{appHeight();clearTimeout(fitT);fitT=setTimeout(fitView,120);};
+addEventListener('resize',refit);addEventListener('orientationchange',refit);if(window.visualViewport)visualViewport.addEventListener('resize',refit);appHeight();
+/* keyboard: this game's own (the same layout as the phone's built-in one) or the phone's own keyboard through a hidden text box */
+const nat=$('nat');let KBM='own';try{KBM=localStorage.getItem('bk_kbm')||'own';}catch(e){}
+function setKbm(m){KBM=m;try{localStorage.setItem('bk_kbm',m);}catch(e){}document.body.classList.toggle('native',m==='phone');$('kbmode').textContent=m==='phone'?'⌨':'📱';
+  $('kbmode').setAttribute('aria-label',m==='phone'?'Use the game keyboard':'Use the phone keyboard');if(m==='phone')nat.focus();else nat.blur();refit();}
+$('kbmode').addEventListener('click',()=>setKbm(KBM==='phone'?'own':'phone'));
+$('cv').addEventListener('pointerdown',()=>{if(KBM==='phone')nat.focus();});
+let natSeen='';   /* text already fed from the box; composing keyboards grow it a character at a time */
+nat.addEventListener('input',e=>{const v=nat.value;if(v.startsWith(natSeen)){const add=v.slice(natSeen.length);if(add)feed(add);}natSeen=v;if(!e.isComposing){nat.value='';natSeen='';}});
+nat.addEventListener('compositionend',()=>{nat.value='';natSeen='';});
+setKbm(KBM);
+$('gear').addEventListener('click',()=>{document.documentElement.style.setProperty('--tools-b',Math.round(innerHeight-document.querySelector('header').getBoundingClientRect().top+6)+'px');document.body.classList.toggle('showtools');});   /* the settings open just above the toolbar */
 $('jump').addEventListener('change',e=>{const v=e.target.value;if(!v)return;document.body.classList.remove('showtools');M=F.x;e.target.value='';words.length=0;balls.length=0;shots.length=0;queue.length=0;pfx.length=0;bossFx.length=0;cols.length=0;boss=null;D=null;lightR=0;
   PIL.length=0;G.lesson=0;
   if(v[0]==='m'){startMode(v.slice(1));e.target.blur();return;}
@@ -1487,7 +1514,7 @@ function feed(str){if(D&&D.prompt&&[...str].includes(D.prompt)){counterDark();re
   for(const ch of str){const w2=active();if(!w2)return;const need=w2.u[w2.pos]||'';const cand=pending+ch;
     if(need.startsWith(cand)&&cand.length<need.length){pending=cand;padFor='';continue;}
     pending='';typeUnit(cand===need?need:ch);}}
-addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey)return;
+addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.target===nat)return;
   let v='';if(/^[ក-៿]+$/.test(e.key))v=e.key;   // a Khmer keyboard is installed: use what it typed
   else if(layout&&layout[e.code]&&!e.altKey)v=layout[e.code][e.shiftKey?1:0];   // any other keyboard: NiDA by key position
   if(!v)return;e.preventDefault();feed(v);
@@ -1508,7 +1535,7 @@ for(const [name,fn] of [['Double hammer',()=>play('slash',{from:15,to:40,speed:1
   await Promise.all(['yeak','naga','krut','reahu'].map(k=>new Promise(res=>{const im=new Image();im.onload=()=>{BIMG[k]=im;res();};im.onerror=res;im.src=`sprites/boss_${k}_px.png`;const gl=new Image();gl.onload=()=>{BGLOW[k]=gl;};gl.src=`sprites/boss_${k}_glow.png`;})));
   await Promise.all(Object.keys(meta.clips).map(k=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>{sheets[k]=im;res();};im.onerror=rej;im.src=`sprites/${k}.webp`;})));
   try{await document.fonts.load(FONT_W,'ក្រមា');}catch(e){}
-  bg=makeBg();initMotion();play('guard',{loop:true});spawnWord();F.idleFor=1.2;requestAnimationFrame(t=>{last=t;tick(t);});
+  fitView();bg=makeBg();initMotion();play('guard',{loop:true});spawnWord();F.idleFor=1.2;requestAnimationFrame(t=>{last=t;tick(t);});
 })().catch(err=>{ctx.fillStyle='#fbf3e6';ctx.font='24px system-ui';ctx.fillText('Could not load the sprite sheets: '+err,40,60);});
 })();
 </script>
