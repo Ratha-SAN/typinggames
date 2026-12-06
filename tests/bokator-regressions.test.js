@@ -1,0 +1,63 @@
+/* Bokator Strike regression tests: each case is a bug that was found and fixed; the test reproduces it in a real browser.
+   Run from the repo root: node tests/bokator-regressions.test.js   (Playwright installed globally, as for the InkBow tests)
+   The game is copied to a temp folder and a test hook is added (window.__ev runs code inside the game's scope). */
+const http=require('http'),fs=require('fs'),path=require('path'),os=require('os');
+const {chromium,devices}=require(path.join(require('child_process').execSync('npm root -g').toString().trim(),'playwright'));
+const SRC=path.resolve(process.argv[2]||'public/bokator'),ROOT=fs.mkdtempSync(path.join(os.tmpdir(),'bk-'));fs.cpSync(SRC,ROOT,{recursive:true});
+let html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');if(!html.includes('\nfunction feed(str){'))throw new Error('hook point missing');
+html=html.replace('\nfunction feed(str){','\nwindow.__ev=s=>eval(s);\nfunction feed(str){').replace('if(F.atk.hj){F.atk.hj=0;','if(F.atk.hj){window.__hj=(window.__hj||0)+1;F.atk.hj=0;');fs.writeFileSync(path.join(ROOT,'index.html'),html);
+const T={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.png':'image/png','.webp':'image/webp'};
+const srv=http.createServer((q,s)=>{let p=path.join(ROOT,decodeURIComponent(q.url.split('?')[0]));if(p.endsWith('/'))p+='index.html';if(!fs.existsSync(p)){s.writeHead(404);return s.end();}
+ s.writeHead(200,{'Content-Type':T[path.extname(p)]||'application/octet-stream'});fs.createReadStream(p).pipe(s);}).listen(0);
+const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'PASS ':'FAIL ')+name+(info!==undefined?'  '+JSON.stringify(info):''));};
+(async()=>{const port=srv.address().port,b=await chromium.launch();const errors=[];
+ const fresh=async()=>{const pg=await b.newPage({viewport:{width:1100,height:1000}});pg.on('pageerror',e=>errors.push(e.message));
+   await pg.goto('http://localhost:'+port+'/');await pg.waitForFunction(()=>window.__ev&&window.__ev('typeof WORDS!=="undefined"&&WORDS.length>0&&!!layout'));await pg.waitForTimeout(800);return pg;};
+ const ev=(pg,s)=>pg.evaluate(s=>window.__ev(s),s);const jump=async(pg,v)=>{await pg.selectOption('#jump',v);await pg.waitForTimeout(100);};
+ const auto=async(pg,on)=>pg.evaluate(on=>{const c=document.getElementById('autoT');if(c.checked!==on)c.click();},on);
+
+ /* 1: a lesson must not keep spawning letters after switching to a training mode */
+ {const pg=await fresh();await jump(pg,'s1');await pg.waitForTimeout(400);await jump(pg,'mtrial');await pg.waitForTimeout(2500);
+  const r=JSON.parse(await ev(pg,'JSON.stringify({pil:PIL.length,learn:words.filter(w=>w.learn).length,lesson:G.lesson})'));check('lesson cleared when a mode starts',r.pil===0&&r.learn===0&&r.lesson===0,r);await pg.close();}
+
+ /* 2+3: auto-demo keys never count toward the trial, the streak or the pace */
+ {const pg=await fresh();await auto(pg,true);await jump(pg,'mtrial');await pg.waitForTimeout(12000);
+  const r=JSON.parse(await ev(pg,'JSON.stringify({tChars:G.tChars,clean:CLEAN,pace:PACE,score:+document.getElementById("score").textContent})'));
+  check('auto demo adds nothing to the trial',r.tChars===0,r);check('auto demo adds nothing to streak or pace',r.clean===0&&r.pace<=1,r);await pg.close();}
+
+ /* 4: the high jump kick's shockwave never destroys an untyped lesson letter (a second letter is placed right next to the one he kicks) */
+ {const pg=await fresh();await ev(pg,"window.__untyped=0;const _s=slice;slice=function(w,shot){if(w.learn&&w.pos<w.u.length)window.__untyped++;return _s(w,shot);};1");
+  await jump(pg,'s1');await pg.waitForTimeout(1500);
+  const setup=JSON.parse(await ev(pg,"(()=>{setBeat(4);PWR=1;const L=words.filter(w=>w.learn).sort((a,b)=>a.x-b.x),a=L[0],b=L[1],pa=PIL.find(p=>p.w===a),pb=PIL.find(p=>p.w===b);pb.x=b.x=a.x+120;pb.h=pa.h;window.__b=b;typeUnit(a.u[0]);return JSON.stringify({a:a.txt,b:b.txt});})()"));
+  await pg.waitForTimeout(3000);
+  const r=JSON.parse(await ev(pg,'JSON.stringify({untyped:window.__untyped,kicks:window.__hj||0,neighbourAlive:words.includes(window.__b)})'));
+  check('shockwave spares untyped lesson letters',r.kicks>0&&r.untyped===0&&r.neighbourAlive,{...setup,...r});await pg.close();}
+
+ /* 5: a trial returns to the campaign level it started from */
+ {const pg=await fresh();await jump(pg,'l3');await pg.waitForTimeout(500);await jump(pg,'mtrial');await ev(pg,'G.tT=.05;1');await pg.waitForTimeout(800);
+  const r=JSON.parse(await ev(pg,'JSON.stringify({level,mode:G.mode,phase:G.phase})'));check('trial end restores the campaign level',r.level===3&&r.mode===null,r);await pg.close();}
+
+ /* 6: the wait before a word's first key is not counted as typing time */
+ {const pg=await fresh();await jump(pg,'mpairs');await pg.waitForFunction(()=>window.__ev('!!active()'),null,{timeout:8000}).catch(()=>{});
+  const r=JSON.parse(await ev(pg,"(()=>{const w=active(),u=w.u[0];const c0=(KS[u]||{c:0}).c;lastKeyT=clock-2;typeUnit(u);return JSON.stringify({u,before:c0,after:KS[u].c,pos:w.pos});})()"));
+  check('first key of a word is not timed',r.after===r.before&&r.pos===1,r);await pg.close();}
+
+ /* 7: a sentence word that is lost (not typed) is not marked done; the sentence starts over */
+ {const pg=await fresh();await jump(pg,'msent');await pg.waitForFunction(()=>window.__ev('words.some(w=>w.sent)'),null,{timeout:8000}).catch(()=>{});
+  await ev(pg,"for(const w of words)if(w.sent){w.y=GROUND+100;w.vy=50;}1");await pg.waitForTimeout(400);
+  const r=JSON.parse(await ev(pg,'JSON.stringify({ok:G.sentOk??null,i:G.sentI,banner:banner.txt})'));check('lost sentence word restarts the sentence',r.ok===0&&r.i<=1&&r.banner==='ម្ដងទៀត',r);await pg.close();}
+
+ /* 8: phones get their own keyboard: iPhone and Gboard (Android) Khmer layouts, and the hint lights the key that types the next letter */
+ for(const [dname,dev,row4] of [['iPhone 13','ios','ឦ'],['Pixel 7','android','ុំ']]){
+  const ctx=await b.newContext({...devices[dname]});const pg=await ctx.newPage();pg.on('pageerror',e=>errors.push(e.message));
+  await pg.goto('http://localhost:'+port+'/');await pg.waitForFunction(()=>window.__ev&&window.__ev('!!pad&&WORDS.length>0'));
+  const k=JSON.parse(await ev(pg,"JSON.stringify({dev:DEV,rows:pad.rows.map(r=>r.length),first:pad.map.p0_0[0],row4:pad.rows[3].map(c=>(pad.map[c]||[''])[0])})"));
+  check(dname+': '+dev+' keyboard, 12 keys across',k.dev===dev&&k.rows.join()==='12,12,12,12'&&k.first==='១'&&k.row4.includes(row4),k);
+  await pg.click('#gear');await jump(pg,'mpairs');   /* on a phone the settings sit behind the gear button */await pg.waitForFunction(()=>window.__ev('!!active()'),null,{timeout:8000}).catch(()=>{});
+  const r=JSON.parse(await ev(pg,"(()=>{const w=active();if(!w)return JSON.stringify({none:1});let typed=0;for(let i=0;i<w.u.length;i++){padFor='';renderPad();const nk=nextKey(w);if(!nk)break;if(nk.shift){keyEls.ShiftLeft.click();}keyEls[nk.code].click();typed++;}return JSON.stringify({word:w.txt,typed,done:w.pos>=w.u.length});})()"));
+  check(dname+': tapping the hinted keys types the word',r.done===true,r);
+  const fits=await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#kbd').getBoundingClientRect().bottom<=innerHeight+1);
+  check(dname+': game and keyboard fit the screen',fits);await ctx.close();}
+
+ check('no page errors',errors.length===0,errors.slice(0,3));
+ await b.close();srv.close();fs.rmSync(ROOT,{recursive:true,force:true});const failed=results.filter(x=>!x).length;console.log(failed?failed+' FAILED':'ALL PASS');process.exit(failed?1:0);})();
