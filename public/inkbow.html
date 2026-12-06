@@ -2301,15 +2301,17 @@ function exitGame(){
   ta.value=doc().text;ta.setSelectionRange(ta.value.length,ta.value.length);
   mode='abc';shift=0;buildKb();paintBars();layout();lastN=count();autoShift();focusTa();renderTools();
 }
+if(navigator.webdriver)window.__inkbowGame=()=>G; /* automated tests only */
 function gameRestart(){if(!G)return;const raf=G.raf,pl=G.prevLang;cancelAnimationFrame(raf);G=null;S.lang=pl||S.lang;startGame(gameOpts)}
 /* lessons: the letters keep coming in one steady stream, quicker on a tall (portrait) screen, gentler on a wide (landscape) one */
-const lesOri=g=>g.mode==='lesson'?(g.H>g.W?1.25:.8):1;
+const lesOri=g=>g.mode==='lesson'?(innerHeight>innerWidth?1.25:.8):1; /* the screen's shape, not the play area's: in portrait the keys take the lower half, so the play area itself is wide */
 const gInterval=g=>Math.max(.6,1.5-.07*g.wave)*2.1/gSpd()*(g.mode==='lesson'?.6/lesOri(g):1);
 function gameSize(){
   const g=G,pg=$('page'),w=pg.clientWidth,h=pg.clientHeight;if(!w||!h)return;
   g.dpr=Math.min(2,window.devicePixelRatio||1);g.W=w;g.H=h;g.cv.width=Math.round(w*g.dpr);g.cv.height=Math.round(h*g.dpr);
   g.s=gClamp(h/22.4,6,17);g.gy=h-Math.max(8,g.s*.7);g.ax=g.ax>0&&g.ax<w?g.ax:w/2;
-  gPadR(g);g.sp=h*(.1+.011*g.wave)*.8*.7*.75*gSpd()*lesOri(g);if(g.mode==='lesson'&&g.wave)g.interval=gInterval(g);
+  gPadR(g);{const o=lesOri(g);if(g.ori&&g.ori!==o){const k=o/g.ori;g.words.forEach(w=>{if(!w.boss)w.vy*=k})}g.ori=o} /* turning the phone mid-lesson: the letters already falling change speed too */
+  g.sp=h*(.1+.011*g.wave)*.8*.7*.75*gSpd()*lesOri(g);if(g.mode==='lesson'&&g.wave)g.interval=gInterval(g);
   g.fs=Math.round(gClamp((S.size||18)*1.3,18,28)*deskK());g.font='600 '+Math.round(g.fs*(S.kidmode==='young'?1.35:1))+'px "Noto Serif Khmer","Noto Serif",Georgia,serif'; /* the falling words in Noto Serif Khmer: big letters for young kids, the usual size for everyone else */
   g.row1=Math.round(g.fs*.6)+7;g.row2=g.row1+Math.round(g.fs*.6);g.row3=g.row2+Math.round(g.fs*.6);g.barH=g.row3+Math.round(g.fs*.36); /* 20% thinner than before */ /* the top bar's three rows */
   g.ink0=getComputedStyle(device).getPropertyValue('--ink').trim()||'#26211d';gApplyTheme();
@@ -2498,7 +2500,7 @@ function gameStep(dt){
         gameGroundBlast(w);haptic('heavy');
         if(g.lives<=0){gameOver();break}gameHint()}}
     g.words=g.words.filter(w=>!w.gone);
-    if(g.mode==='lesson'&&g.phase==='waves'&&g.lw<3&&g.spawned>=g.count&&!g.over){nextWave();gameHint()} /* lessons roll straight into the next round: no pause */
+    if(g.mode==='lesson'&&g.phase==='waves'&&g.lw<3&&g.spawned>=g.count&&!g.over){g.score+=g.wave*20;g.floats.push({x:g.W/2,y:g.H*.35,t:0,txt:'+'+KD(g.wave*20)});nextWave();g.banner=0;gameHint()} /* lessons roll straight into the next round: no pause, and no banner over the falling letters (the top bar shows the round) */
     else if(g.phase==='waves'&&g.spawned>=g.count&&!g.words.length&&!g.shots.length&&!g.chain.length&&!g.arrows.some(a=>a.state!=='ground')&&!g.over){g.score+=g.wave*20;g.floats.push({x:g.W/2,y:g.H*.35,t:0,txt:'+'+KD(g.wave*20)});gameWaveDone();gameHint()}
   }
   /* the bow: each queued shot draws, then looses */
