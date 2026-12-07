@@ -107,7 +107,7 @@ const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'
   await pg.waitForTimeout(400);await pg.click('#pausem [data-a="lessons"]');const n=await pg.locator('#pausem .plist li').count();
   await pg.click('#pausem .plist [data-go="s2"]');await pg.waitForTimeout(300);
   const L=JSON.parse(await ev(pg,'JSON.stringify({p:PAUSED,lesson:G.lesson,menu:!document.getElementById("pausem").hidden})'));
-  check('lesson list starts a lesson and resumes',n===12&&!L.p&&L.lesson===2&&!L.menu,{n,...L});
+  check('lesson list starts a lesson and resumes',n===17&&!L.p&&L.lesson===2&&!L.menu,{n,...L});
   await pg.tap('#cv');await pg.waitForTimeout(500);await pg.click('#pausem [data-a="replay"]');await pg.waitForTimeout(300);
   const R=JSON.parse(await ev(pg,'JSON.stringify({p:PAUSED,lesson:G.lesson,round:G.round})'));check('replay restarts the same lesson',!R.p&&R.lesson===2&&R.round===0,R);
   await pg.click('#gear');await pg.waitForTimeout(200);const S1=JSON.parse(await ev(pg,'JSON.stringify(PAUSED)'));await pg.click('#msheet .mclose');await pg.waitForTimeout(200);
@@ -161,6 +161,13 @@ const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'
     set('lowkick');balls.length=0;launchBall(mk());out.low=Math.round(balls[0].vy);
     F.face=-1;set('jab');balls.length=0;launchBall(mk());out.jabLeft=Math.sign(balls[0].vx);F.face=1;F.atk=null;balls.length=0;return JSON.stringify(out);})()`));
   check('a hit letter flies with the blow',r.air===-1&&r.up<r.low&&r.jabLeft===-1,r);await pg.close();}
+
+ /* 18: Shift lessons: each row's shifted letters, and a mix pairing each letter with its shifted partner; the hint lights Shift */
+ {const pg=await fresh();
+  const K=JSON.parse(await ev(pg,"JSON.stringify([9,10,11,12,13].map(n=>lessonKeys(n)))"));
+  await jump(pg,'s13');await pg.waitForTimeout(900);
+  const H=JSON.parse(await ev(pg,"(()=>{const w=active();padFor='';renderPad();const nk=nextKey(w);return JSON.stringify({txt:w.txt,shift:nk&&nk.shift,lit:!!document.querySelector('[data-hint]')});})()"));
+  check('shift lessons have the shifted letters',K[0].join('')==='ឈឺែឬទ'&&K[2].includes('ឃ')&&K[3].includes('ៗ')&&K[4][0]==='ឆ'&&K[4][1]==='ឈ'&&H.lit,{K:K.map(k=>k.join(' ')),H});await pg.close();}
 
  check('no page errors',errors.length===0,errors.slice(0,3));
  await b.close();srv.close();fs.rmSync(ROOT,{recursive:true,force:true});const failed=results.filter(x=>!x).length;console.log(failed?failed+' FAILED':'ALL PASS');process.exit(failed?1:0);})();
