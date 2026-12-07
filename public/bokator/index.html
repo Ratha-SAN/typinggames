@@ -775,7 +775,8 @@ function updateBoss(dt){const b=boss;if(!b)return;b.t+=dt;b.hurtT=Math.max(0,b.h
   if(!words.length&&!balls.length){b.throwT=Math.min(b.throwT,.15);if(D)D.wordT=Math.min(D.wordT||0,.15);}
   if(T==='naga'){nagaColumns(b,dt);}
   else if(T!=='dark'&&alive<cap){b.throwT-=dt;if(b.throwT<=0){b.throwT=2.2/.7;b.mouth=1;const [mx,my]=bossMouth(),tx=camX+220+Math.random()*(W-440),Tt=2.4;
-      const vx=T==='krut'?b.vx*.55:(tx-mx)/Tt;spawnWord({txt:bossWord(),x:mx,y:my,vx,vy:T==='krut'?60:-140,boss:true});SND.whoosh(1);
+      const vx=T==='krut'?b.vx*.35:(tx-mx)/Tt,vy=T==='krut'?-Math.sqrt(2*GRAV*Math.max(60,(my-70)*THROWK)):-140;   /* Krut shoots its word up from the beak; it climbs toward the top and falls */
+      spawnWord({txt:bossWord(),x:mx,y:my,vx,vy,boss:true});SND.whoosh(1);if(T==='krut')spawnFx('critHit',mx,my+20*FXPX,{palette:KRAMA.gold,scale:.6});
       if(T==='naga'){b.head=(b.head+3)%7;spawnFx('splash',mx,my+20*FXPX,{palette:WATER,scale:.6});}}}
   b.minT-=dt;if(b.minT<=0&&b.fightT>8){b.minT=(5-.2*level)/.7;if(words.filter(w=>!w.doomed&&!w.boss).length<2)spawnWord();}}
 /* boss bodies are painted images (made with Tripo text-to-image, background cut out), drawn S px square.
@@ -1665,7 +1666,7 @@ function buildSheet(){const sh=document.createElement('div');sh.id='msheet';sh.c
   const opts=[...$('jump').options].filter(o=>o.value),grp=(t,en,f)=>{const L=opts.filter(o=>f(o.value));return L.length?`<section><h3>${t}<small>${en}</small></h3><div class="chips">${L.map(o=>`<button type="button" class="ms-chip" data-go="${o.value}">${goName(o.value)}</button>`).join('')}</div></section>`:'';};
   const seg=(id,t,en,lab)=>`<section><h3>${t}<small>${en}</small></h3><div class="seg" data-for="${id}">${[...$(id).options].map(o=>`<button type="button" data-v="${o.value}">${lab[o.value]||o.text}</button>`).join('')}</div></section>`;
   const sw=(id,t,en)=>`<label class="sw"><span>${t}<small>${en}</small></span><button type="button" role="switch" data-for="${id}"></button></label>`;
-  sh.innerHTML=`<div class="grab"></div><div class="mhead"><h2>ការកំណត់ <small class="ver">v66</small></h2><button type="button" class="mclose" aria-label="Close">✕</button></div><div class="mbody">
+  sh.innerHTML=`<div class="grab"></div><div class="mhead"><h2>ការកំណត់ <small class="ver">v67</small></h2><button type="button" class="mclose" aria-label="Close">✕</button></div><div class="mbody">
     ${grp('ហ្វឹកហាត់','Training',v=>v[0]==='m')}${grp('កម្រិត និងមេទ័ព','Levels and bosses',v=>v[0]==='l'||v[0]==='b')}<section><h3>មេរៀន<small>Lessons</small></h3><ul class="mlist">${opts.filter(o=>/^[sr]/.test(o.value)).map(o=>`<li><button type="button" data-go="${o.value}">${goName(o.value)}</button></li>`).join('')}</ul></section>
     ${seg('dev','ក្ដារចុច','Keyboard',{mac:'Mac',windows:'PC',ios:'iPhone',android:'Android'})}
     ${seg('pxs','រូបភាព','Look',{1:'រលោង',4:'ភីកសែល',6:'ក្រាស់',8:'៨ប៊ីត'})}

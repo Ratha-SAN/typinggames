@@ -146,5 +146,11 @@ const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'
   const r=JSON.parse(await ev(pg,"JSON.stringify({dev:DEV,phone:document.getElementById('kbd').classList.contains('phone')})"));
   check(name+': phone keys',r.phone&&(r.dev==='ios'||r.dev==='android'),r);await ctx.close();}
 
+ /* 16: Krut shoots its words up: a boss word leaves its beak rising, then falls */
+ {const pg=await fresh();await jump(pg,'b3');
+  await pg.waitForFunction(()=>window.__ev('words.some(w=>w.boss)'),null,{timeout:20000}).catch(()=>{});
+  const r=JSON.parse(await ev(pg,"(()=>{const w=words.find(w=>w.boss);return JSON.stringify(w?{vy:Math.round(w.vy),y:Math.round(w.y),boss:boss&&boss.type}:{none:1});})()"));
+  check('Krut shoots its words up',r.boss==='krut'&&r.vy<0,r);await pg.close();}
+
  check('no page errors',errors.length===0,errors.slice(0,3));
  await b.close();srv.close();fs.rmSync(ROOT,{recursive:true,force:true});const failed=results.filter(x=>!x).length;console.log(failed?failed+' FAILED':'ALL PASS');process.exit(failed?1:0);})();
