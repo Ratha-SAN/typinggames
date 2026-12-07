@@ -78,6 +78,15 @@ h1,.status,.mv,.chip,.padlabel,.tools{font-family:"Silkscreen","Kantumruy Pro",m
 .kbd.phone .key[data-on]{background:linear-gradient(180deg,#7a2232,#55141f);color:#ffe9a6;box-shadow:inset 0 1px 0 #ffffff22,inset 0 0 0 1px #d8303a88,0 2px 0 #05030b}
 .kbd.phone .fnrow .key.fn{flex:0 0 calc(var(--kw)*var(--u,1) + var(--kg,4px)*(var(--u,1) - 1));background:linear-gradient(180deg,#1c1633,#151029);color:#e3b456;font-size:13px;display:flex;align-items:center;justify-content:center}
 .kbd.phone .fnrow .key .sp{font-size:13px;color:#8f86ad;letter-spacing:0}.kbd.phone .key svg{display:block}
+.kbd:not(.phone){background:linear-gradient(#0f0b1d,#0b0816);border-radius:12px;padding:8px;box-shadow:inset 0 1px 0 #e3b45630}
+.kbd:not(.phone) .key{border-radius:8px!important;background:linear-gradient(180deg,#2c234b 0%,#1e1838 100%);color:#efe4cc;box-shadow:inset 0 1px 0 #ffecc824,inset 0 0 0 1px #e3b45629,0 2px 0 #05030b,0 4px 8px #0007;font-family:"Kantumruy Pro",var(--font-ui)}
+.kbd:not(.phone) .key::before{display:none}
+.kbd:not(.phone) .key small{color:#e3b4569e}
+.kbd:not(.phone) .key:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #ffecc814,inset 0 0 0 1px #e3b45629}
+.kbd:not(.phone) .key[data-hint]{background:linear-gradient(180deg,#f6d688 0%,#dcab4f 55%,#bb8730 100%);color:#1c1306;box-shadow:inset 0 1px 0 #fff6d8b0,inset 0 0 0 1px #7a521a80,0 2px 0 #3b2508,0 0 14px #e3b45655}
+.kbd:not(.phone) .key[data-hint]::after{content:"";position:absolute;left:30%;right:30%;bottom:5px;height:2px;border-radius:1px;background:#d8303a}
+.kbd:not(.phone) .key[data-on]{background:linear-gradient(180deg,#7a2232,#55141f);color:#ffe9a6}
+.kbd:not(.phone) .key.wide{color:#e3b456;background:linear-gradient(180deg,#1c1633,#151029)}
 .kpop{position:fixed;z-index:40;pointer-events:none;display:none;filter:drop-shadow(0 6px 10px #000b)}
 .kpop.on{display:block}
 .kpop::before{content:"";position:absolute;inset:0 0 auto 0;height:58%;border-radius:14px;background:linear-gradient(180deg,#352b5c,#2a2250);box-shadow:inset 0 0 0 1px #e3b45666,inset 0 1px 0 #ffecc830}
@@ -1298,9 +1307,12 @@ const ICO={shift:'<path d="M12 4l8 9h-5v7H9v-7H4z"/>',back:'<path d="M8 5h13v14H
   globe:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/>'};
 const icon=k=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${ICO[k]}</svg>`;
 let PMODE='abc',PMORE=false;   /* the phone keyboard's page: letters, or the 123 page (and its second page) */
-function detectDev(){const ua=navigator.userAgent||'',pf=navigator.platform||'';
-  if(/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(pf)&&navigator.maxTouchPoints>1))return 'ios';if(/Android/.test(ua))return 'android';return /Mac/.test(pf)?'mac':'windows';}
-let DEV=detectDev();try{const v=localStorage.getItem('bk_dev');if(/^(mac|windows|ios|android)$/.test(v||''))DEV=v;}catch(e){}
+function detectDev(){const ua=navigator.userAgent||'',pf=navigator.platform||'',touch=navigator.maxTouchPoints>1||matchMedia('(pointer:coarse)').matches;
+  if(/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(pf)&&navigator.maxTouchPoints>1))return 'ios';if(/Android/.test(ua))return 'android';
+  if(touch)return /Mac|iPhone|iPad/.test(pf+ua)?'ios':'android';   /* a touch screen whose browser hides what it is (desktop mode, an app's web view) still gets a phone keyboard */
+  return /Mac/.test(pf)?'mac':'windows';}
+const isPhoneDev=d=>d==='ios'||d==='android';
+let DEV=detectDev();try{const v=localStorage.getItem('bk_dev');if(/^(mac|windows|ios|android)$/.test(v||'')&&isPhoneDev(v)===isPhoneDev(DEV))DEV=v;}catch(e){}   /* a saved choice counts only on the same kind of device: a phone never falls back to a computer keyboard */
 let shiftOn=false,padFor='',layout=null,pad=null;const keyEls={};
 function buildKbd(){layout=NIDA[DEV==='windows'||DEV==='android'?'windows':'mac'];const k=$('kbd');k.innerHTML='';for(const c in keyEls)delete keyEls[c];
   if(PHONE_KB[DEV]){const P=PHONE_KB[DEV],map={},src=PMODE==='123'?(PMORE?P.more:P.num):P.base;
@@ -1653,7 +1665,7 @@ function buildSheet(){const sh=document.createElement('div');sh.id='msheet';sh.c
   const opts=[...$('jump').options].filter(o=>o.value),grp=(t,en,f)=>{const L=opts.filter(o=>f(o.value));return L.length?`<section><h3>${t}<small>${en}</small></h3><div class="chips">${L.map(o=>`<button type="button" class="ms-chip" data-go="${o.value}">${goName(o.value)}</button>`).join('')}</div></section>`:'';};
   const seg=(id,t,en,lab)=>`<section><h3>${t}<small>${en}</small></h3><div class="seg" data-for="${id}">${[...$(id).options].map(o=>`<button type="button" data-v="${o.value}">${lab[o.value]||o.text}</button>`).join('')}</div></section>`;
   const sw=(id,t,en)=>`<label class="sw"><span>${t}<small>${en}</small></span><button type="button" role="switch" data-for="${id}"></button></label>`;
-  sh.innerHTML=`<div class="grab"></div><div class="mhead"><h2>ការកំណត់ <small class="ver">v65</small></h2><button type="button" class="mclose" aria-label="Close">✕</button></div><div class="mbody">
+  sh.innerHTML=`<div class="grab"></div><div class="mhead"><h2>ការកំណត់ <small class="ver">v66</small></h2><button type="button" class="mclose" aria-label="Close">✕</button></div><div class="mbody">
     ${grp('ហ្វឹកហាត់','Training',v=>v[0]==='m')}${grp('កម្រិត និងមេទ័ព','Levels and bosses',v=>v[0]==='l'||v[0]==='b')}<section><h3>មេរៀន<small>Lessons</small></h3><ul class="mlist">${opts.filter(o=>/^[sr]/.test(o.value)).map(o=>`<li><button type="button" data-go="${o.value}">${goName(o.value)}</button></li>`).join('')}</ul></section>
     ${seg('dev','ក្ដារចុច','Keyboard',{mac:'Mac',windows:'PC',ios:'iPhone',android:'Android'})}
     ${seg('pxs','រូបភាព','Look',{1:'រលោង',4:'ភីកសែល',6:'ក្រាស់',8:'៨ប៊ីត'})}

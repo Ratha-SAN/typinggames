@@ -137,5 +137,14 @@ const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'
   const r=JSON.parse(await ev(pg,"(()=>{let top=1e9;for(let i=0;i<40;i++){words.length=0;spawnWord({txt:'ក'});const w=words[0];const apexY=w.y-w.vy*w.vy/(2*GRAV);top=Math.min(top,apexY);}words.length=0;return JSON.stringify({grav:GRAV,k:THROWK,top:Math.round(top),ground:GROUND,H,W});})()"));
   check('upright phone: lower throws, faster fall',r.H>r.W&&r.grav>480&&r.k===.85&&r.top>=40+0.15*(r.ground-200-40)-1,r);await ctx.close();}
 
+ /* 15: a phone always gets a phone keyboard: even with a saved Mac/PC choice, and even when its browser says it is a Mac
+     (iPad desktop mode, some apps' web views) */
+ for(const [name,opts,pre] of [['iPhone with a saved Mac choice',{...devices['iPhone 13']},"localStorage.setItem('bk_dev','mac')"],
+    ['touch screen that says it is a Mac',{viewport:{width:390,height:780},hasTouch:true,isMobile:true,userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15'},'']]){
+  const ctx=await b.newContext(opts);if(pre)await ctx.addInitScript(pre);const pg=await ctx.newPage();pg.on('pageerror',e=>errors.push(e.message));
+  await pg.goto('http://localhost:'+port+'/');await pg.waitForFunction(()=>window.__ev&&window.__ev('!!pad&&WORDS.length>0'));
+  const r=JSON.parse(await ev(pg,"JSON.stringify({dev:DEV,phone:document.getElementById('kbd').classList.contains('phone')})"));
+  check(name+': phone keys',r.phone&&(r.dev==='ios'||r.dev==='android'),r);await ctx.close();}
+
  check('no page errors',errors.length===0,errors.slice(0,3));
  await b.close();srv.close();fs.rmSync(ROOT,{recursive:true,force:true});const failed=results.filter(x=>!x).length;console.log(failed?failed+' FAILED':'ALL PASS');process.exit(failed?1:0);})();
