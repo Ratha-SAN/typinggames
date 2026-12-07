@@ -152,5 +152,15 @@ const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'
   const r=JSON.parse(await ev(pg,"(()=>{const w=words.find(w=>w.boss);return JSON.stringify(w?{vy:Math.round(w.vy),y:Math.round(w.y),boss:boss&&boss.type}:{none:1});})()"));
   check('Krut shoots its words up',r.boss==='krut'&&r.vy<0,r);await pg.close();}
 
+ /* 17: a hit letter flies the way the blow goes: an air strike's flight, or the striking limb's swing (an uppercut sends it up) */
+ {const pg=await fresh();
+  const r=JSON.parse(await ev(pg,`(()=>{const mk=()=>({txt:'ក',x:F.x+80,y:GROUND-200,u:['ក']});const out={};F.face=1;
+    balls.length=0;launchBall(mk(),{ux:-1,uy:0});out.air=Math.sign(balls[0].vx);
+    const set=k=>{F.atk={a:MV[k],w:null,job:{}};F.mode='atk';};
+    set('uppercut');balls.length=0;launchBall(mk());out.up=Math.round(balls[0].vy);
+    set('lowkick');balls.length=0;launchBall(mk());out.low=Math.round(balls[0].vy);
+    F.face=-1;set('jab');balls.length=0;launchBall(mk());out.jabLeft=Math.sign(balls[0].vx);F.face=1;F.atk=null;balls.length=0;return JSON.stringify(out);})()`));
+  check('a hit letter flies with the blow',r.air===-1&&r.up<r.low&&r.jabLeft===-1,r);await pg.close();}
+
  check('no page errors',errors.length===0,errors.slice(0,3));
  await b.close();srv.close();fs.rmSync(ROOT,{recursive:true,force:true});const failed=results.filter(x=>!x).length;console.log(failed?failed+' FAILED':'ALL PASS');process.exit(failed?1:0);})();
