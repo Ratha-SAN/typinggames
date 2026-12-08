@@ -1001,17 +1001,22 @@ function drawYeak(g,b){g.save();const j0=b.hurtT>0?(Math.random()-.5)*14:0;
   if(b.hurtT>0){g.globalCompositeOperation='source-atop';g.fillStyle=`rgba(255,80,60,${b.hurtT})`;g.fillRect(-140,-240,280,380);}
   g.restore();}
 let locked=null;
-function landIn(w){if(w.col)return colLeft(w.col);if(w.anchor||w.fixed)return 9;const g=GRAV;return (w.vy+Math.sqrt(Math.max(0,w.vy*w.vy+2*g*(GROUND+60-w.y))))/g;}
+function landIn(w){if(w.col)return colLeft(w.col);if(w.anchor||w.fixed)return 9;const g=GRAV;return (-w.vy+Math.sqrt(Math.max(0,w.vy*w.vy+2*g*(GROUND+60-w.y))))/g;}   /* y grows downward: solve y+vy·t+½g·t² = landing line */
 function active(){if(locked&&words.includes(locked)&&!locked.doomed)return locked;locked=null;
   if(G.phase==='learn'||G.phase==='learnbreak'){const l=words.filter(w=>w.learn&&!w.doomed).sort((a,b)=>a.x-b.x)[0];if(l)return l;}
   return words.filter(w=>!w.doomed&&w.y<GROUND-20).sort((a,b)=>landIn(a)-landIn(b))[0]||null;}
 
+/* a word finished in its last moment: an instant slash from where he stands destroys it before it can land */
+function lastCut(w){for(let q=queue.length-1;q>=0;q--)if(queue[q].w===w)queue.splice(q,1);turnTo(w.x);w.lit=w.u.length;
+  const [ux,uy]=(()=>{const dx=w.x-F.x,dy=w.y-(GROUND-170-F.y),d=Math.hypot(dx,dy)||1;return [dx/d,dy/d];})();
+  cuts.push({x:w.x,y:w.y,len:160,ang:Math.atan2(uy,ux),age:0});spawnFx('critHit',w.x,w.y+26*FXPX,{flip:ux<0,palette:KRAMA.gold});SND.hit(true);
+  slice(w,{vx:ux*420,type:'cross',ux,uy});$('combo').textContent=combo;renderPad();}
 function typeUnit(u){
   if(koT>0||PAUSED)return;const w=active();if(!w)return;
   F.idleFor=0;
   const need=w.u[w.pos],kk=ks(need);if(G.lesson&&!autoTyping){G.lk=(G.lk||0)+1;if(u!==need)G.lm=(G.lm||0)+1;}
   if(u===need){kk.n++;if(w.pos>0&&clock-lastKeyT<2.5){kk.t+=clock-lastKeyT;kk.c++;}   /* the wait before a word's first key is not typing time */lastKeyT=clock;if(G.mode==='trial'&&!autoTyping)G.tChars++;w.pos++;combo++;locked=w;const fin=w.pos>=w.u.length;streak=clock-lastOk<.45?streak+1:1;lastOk=clock;
-    SND.key(w.pos,streak>=4);w.flashT=.15;{const ux=w.x-w.width/2+prefixWidth(w,w.pos)-14;burst(ux,w.y,6,.35);}queue.push({w,unit:w.pos,fin,p:streak>=4});if(fin){w.doomed=true;locked=null;store.set('bk_keys',KS);if(autoTyping){}else if(w.miss){CLEAN=0;pace(-.02);}else{CLEAN++;pace(.03);if(CLEAN%10===0){banner={txt:'ជាប់ '+KD(CLEAN)+'!',sub:'',age:0};AMMO=ammoMax();score+=5;$('score').textContent=score;SND.destroy(4);}}
+    SND.key(w.pos,streak>=4);w.flashT=.15;{const ux=w.x-w.width/2+prefixWidth(w,w.pos)-14;burst(ux,w.y,6,.35);}queue.push({w,unit:w.pos,fin,p:streak>=4});if(fin&&!w.anchor&&!w.learn&&landIn(w)<.4){lastCut(w);return;}   /* typed with no time left before it lands: cut it down now */if(fin){w.doomed=true;locked=null;store.set('bk_keys',KS);if(autoTyping){}else if(w.miss){CLEAN=0;pace(-.02);}else{CLEAN++;pace(.03);if(CLEAN%10===0){banner={txt:'ជាប់ '+KD(CLEAN)+'!',sub:'',age:0};AMMO=ammoMax();score+=5;$('score').textContent=score;SND.destroy(4);}}
       if(!w.miss&&!w.anchor){AMMO=Math.min(ammoMax(),AMMO+.5);if(hjOk()&&PWR<1){PWR=Math.min(1,PWR+.25);if(PWR>=1){SND.destroy(2);burst(F.x,GROUND-150-F.y,24,1);}}}}
     if(!['dash','atk','travel','wait','ranged','backstep','hurt','stepm'].includes(F.mode)||(F.mode==='travel'&&F.mv.then!=='strike')||(F.mode==='backstep'&&F.stepThen!=='strike')){releaseNick();nextAttack();}
   }else{kk.m++;lastKeyT=clock;if(!autoTyping){CLEAN=0;pace(-.05);}G.flashKey=clock+.9;padFor='';combo=0;streak=0;w.miss=1;w.shake=.3;shake=Math.max(shake,4);SND.miss();darkPunish();}
@@ -1021,7 +1026,7 @@ function typeUnit(u){
 /* ---------- every letter: he moves along the ground (run / cartwheel forward / back flip backward),
    then a hand or leg strike that reaches the falling word's height lands on it. Only the jump kick leaves the ground. ---------- */
 const queue=[];let atkN=0;
-const hurryRate=()=>Math.min(1.8,1+.25*queue.length);   // strikes speed up when typed letters pile up
+const hurryRate=()=>Math.min(2,1.25+.25*queue.length);   /* strikes 25% quicker, and quicker still when typed letters pile up */   // strikes speed up when typed letters pile up
 const MV={
   jab:{clip:'punch',from:4,to:11,limb:'L_Hand',speed:1.9,name:'Jab'},
   cross:{clip:'box2',from:18,to:26,limb:'R_Hand',speed:1.8,name:'Cross'},
@@ -1094,8 +1099,8 @@ function nextAttack(){
   let tLine=Infinity,lineX=null;
   if(!airK&&!w.anchor)for(const ddx of[-70,70,-140,140]){const sx=clampX(F.x+ddx);if(Math.abs(sx-F.x)<30)continue;const st=.22+Math.abs(sx-F.x)/400;
     for(const k of ks){const r=aimTest(k,w,sx,w.x>=sx?1:-1);if(r.miss===0&&r.t+st<tLine&&r.t+st<land){tLine=r.t+st;lineX=sx;}}}
-  if(job.fin){if(job.airOk===undefined)job.airOk=w.anchor?false:w.learn?false:Math.random()<.1;if(w.col&&colLeft(w.col)<1.2)job.airOk=true;if(job.airOk){tAir+=.25;tLine+=.25;}else{tAir=Infinity;tLine=Infinity;}}   // 9 in 10 finishing blows are direct
-  if(AMMO<1){tAir=Infinity;tLine=Infinity;}
+  if(job.fin){if(job.airOk===undefined)job.airOk=w.anchor?false:w.learn?false:Math.random()<.1;if(w.col&&colLeft(w.col)<1.2)job.airOk=true;if(tMelee>.45&&!w.anchor&&!w.learn)job.airOk=true;if(job.airOk){tAir+=.1;tLine+=.1;}else{tAir=Infinity;tLine=Infinity;}}   /* destroying a typed word comes first: a direct blow if it lands within 0.45 s, otherwise an air strike at once */
+  if(AMMO<1&&!job.fin){tAir=Infinity;tLine=Infinity;}   /* a finishing air strike needs no charge */
   const best=Math.min(tMelee,tAir,tLine);
   if(best===Infinity&&AMMO<1){if(!pl.c){F.atk={w,job};startStrike();return;}}   /* no long-distance charge: go and hit it anyway */
   else if(best===Infinity){if(!job.fin&&!w.anchor){rangedStrike(job);return;}
@@ -1125,7 +1130,7 @@ function run(x,mode){SND.whoosh(.5);F.face=Math.sign(x-F.x)||F.face;play('run',{
 const LONG=560;let rangedN=0;
 /* air strike: any fist, elbow, knee or foot. The four moves whose reach best matches the word's height take turns */
 function rangedStrike(job,force){if(!REACH)reachTable();
-  if(AMMO<1){if(!job.fin){queue.shift();nextAttack();}else{F.atk={w:job.w,job};if(F.mode!=='wait'){F.waitT=0;play('guard',{loop:true,mode:'wait'});}}return;}   /* no charge: skip the letter's blow, or wait for a finishing word to come into reach */
+  if(AMMO<1&&!job.fin){queue.shift();nextAttack();return;}   /* no charge: skip the letter's blow; a finishing blow always goes */   /* no charge: skip the letter's blow, or wait for a finishing word to come into reach */
   const w=job.w,ks=Object.keys(MV).filter(k=>mvOk(k)&&(job.fin||!MV[k].special));
   const f=w.x>=F.x?1:-1,hits=[],near=[];
   for(const k of ks){const r=aimTest(k,w,F.x,f);if(r.miss===0)hits.push(k);else near.push([k,r.miss]);}
@@ -1136,7 +1141,7 @@ function rangedStrike(job,force){if(!REACH)reachTable();
       for(const k of ks){const m=aimTest(k,w,sx,w.x>=sx?1:-1).miss;if(m<bestM-1||(m===bestM&&Math.abs(dx)<Math.abs(bestX-F.x))){bestM=m;bestX=sx;}}}
     if(bestX!==null&&bestM<(near.length?Math.min(...near.map(n=>n[1])):1e9)){job.moves=(job.moves||0)+1;F.atk={w,job};stepTo(bestX,'idle',w.x>=bestX?1:-1);label={txt:'Line up',age:0};return;}}
   if(!pick)pick=near.sort((p,q)=>p[1]-q[1])[0][0];   // best try; if it misses, the letter is tried again
-  queue.shift();const a=MV[pick];turnTo(w.x);AMMO=Math.max(0,AMMO-1);
+  queue.shift();const a=MV[pick];turnTo(w.x);if(!job.fin||AMMO>=1)AMMO=Math.max(0,AMMO-1);
   play(a.clip,{mode:'ranged',from:a.from,to:a.to,speed:a.speed*hurryRate()});F.limb=a.limb;F.atk={w:job.w,job,a};F.y=0;label={txt:'Air '+a.name.toLowerCase()+(job.fin?'!':''),age:0};}
 function turnTo(x){const f=x>=F.x?1:-1;if(f!==F.face){F.face=f;burst(F.x,GROUND-6,6,.35);}}
 /* between strikes he closes in on the nearest word */
@@ -1174,7 +1179,7 @@ const travelDist=k=>Math.abs(ROOT[k][ROOT[k].length-1]);
 function cycleSpeed(k){const pts=meta.clips[k].pts,fps=fpsOf(k);let t=0,n=0;
   for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],f=a.L_ToeBase[1]>=a.R_ToeBase[1]?'L_ToeBase':'R_ToeBase',d=(b[f][0]-a[f][0])-(b.Pelvis[0]-a.Pelvis[0]);if(d<0){t-=d;n++;}}
   return t/Math.max(1,n)*SC*fps;}
-let WALKV=0,RUNV=0;const WALK_SPEED=1.5,RUN_SPEED=2.2;
+let WALKV=0,RUNV=0;const WALK_SPEED=1.7,RUN_SPEED=2.6;
 function initMotion(){ROOT.flip=rootMotion('flip',TRAVEL.flip.from,TRAVEL.flip.to);ROOT.backflip=rootMotion('backflip',TRAVEL.backflip.from,TRAVEL.backflip.to);
   WALKV=cycleSpeed('walk')*WALK_SPEED;RUNV=cycleSpeed('run')*RUN_SPEED;}
 function travel(clip,x1,then){const T=TRAVEL[clip];const d=Math.sign(x1-F.x)||1;F.face=d*(Math.sign(ROOT[clip].at(-1))||1);play(clip,{mode:'travel',from:T.from,to:T.to,speed:T.speed});F.limb=null;
@@ -1500,7 +1505,7 @@ function tick(now){let dt=Math.min(.05,(now-last)/1000);last=now;lastDt=dt;
   if(F.mode==='guard'&&!queue.length&&F.x<camX+120)run(clampX(camX+W*.38),'chase');   // keep up with the scene
   if(F.mode==='guard'&&!queue.length){chaseT-=dt;if(chaseT<=0||(danger()&&chaseT<=.35)){chaseT=.3;closeIn();}}
   if(F.mode==='wait'){const w=F.atk&&F.atk.w;F.waitT=(F.waitT||0)+dt;
-    if(w&&words.includes(w)&&queue[0]===F.atk.job&&(F.atk.job.fin?(F.atk.job.airOk&&F.waitT>.6)||landIn(w)<.6:F.waitT>.6)){F.waitT=0;rangedStrike(F.atk.job);}   // waited long enough: finish it with an air strike
+    if(w&&words.includes(w)&&queue[0]===F.atk.job&&(F.atk.job.fin?F.waitT>.25||landIn(w)<.6:F.waitT>.4)){F.waitT=0;rangedStrike(F.atk.job);}   // waited long enough: finish it with an air strike
     else if(!w||!words.includes(w))nextAttack();else{const p=predict(w,.3);
     if(choose(GROUND-p.y,F.atk.job.fin,hurry(w)))startStrike();
     else{const sd=sideFor(p.x,'elbow');F.face=sd.face;const d=sd.sx-F.x;
@@ -1539,6 +1544,7 @@ function tick(now){let dt=Math.min(.05,(now-last)/1000);last=now;lastDt=dt;
   if(autoOn&&F.idleFor>2.4){autoT-=dt;const w=active();if(w&&autoT<=0&&queue.length<2){autoT=.3;const save=F.idleFor;autoTyping=1;feed(w.u[w.pos]);autoTyping=0;F.idleFor=save;}}
   // thrown words: plain gravity, nothing freezes
   director(dt);
+  for(const w of words.slice())if(w.doomed&&w.pos>=w.u.length&&!w.anchor&&!w.learn&&!w.col&&w.vy>0&&landIn(w)<.22)lastCut(w);   /* safety net: a typed word never lands */
   for(const w of words){w.shake=Math.max(0,w.shake-dt);w.flashT=Math.max(0,(w.flashT||0)-dt);w.jolt=Math.max(0,(w.jolt||0)-dt);
     if(w.anchor&&D){w.x=D.x;w.y=GROUND-230-(D.y||0);w.vx=0;w.vy=0;w.rot=0;}else if(w.fixed){w.vx=0;w.vy=0;w.rot=0;}else{w.vy+=GRAV*dt;w.x+=w.vx*dt;w.y+=w.vy*dt;w.rot+=w.spin*dt;}if(w.y<42&&w.vy<0){w.y=42;w.vy=0;}if((w.x<60&&w.vx<0)||(w.x>WORLD-60&&w.vx>0))w.vx=-w.vx*.6;}
   for(let i=words.length-1;i>=0;i--){const w=words[i];
@@ -1678,7 +1684,7 @@ function buildSheet(){const sh=document.createElement('div');sh.id='msheet';sh.c
   const opts=[...$('jump').options].filter(o=>o.value),grp=(t,en,f)=>{const L=opts.filter(o=>f(o.value));return L.length?`<section><h3>${t}<small>${en}</small></h3><div class="chips">${L.map(o=>`<button type="button" class="ms-chip" data-go="${o.value}">${goName(o.value)}</button>`).join('')}</div></section>`:'';};
   const seg=(id,t,en,lab)=>`<section><h3>${t}<small>${en}</small></h3><div class="seg" data-for="${id}">${[...$(id).options].map(o=>`<button type="button" data-v="${o.value}">${lab[o.value]||o.text}</button>`).join('')}</div></section>`;
   const sw=(id,t,en)=>`<label class="sw"><span>${t}<small>${en}</small></span><button type="button" role="switch" data-for="${id}"></button></label>`;
-  sh.innerHTML=`<div class="grab"></div><div class="mhead"><h2>ការកំណត់ <small class="ver">v69</small></h2><button type="button" class="mclose" aria-label="Close">✕</button></div><div class="mbody">
+  sh.innerHTML=`<div class="grab"></div><div class="mhead"><h2>ការកំណត់ <small class="ver">v70</small></h2><button type="button" class="mclose" aria-label="Close">✕</button></div><div class="mbody">
     ${grp('ហ្វឹកហាត់','Training',v=>v[0]==='m')}${grp('កម្រិត និងមេទ័ព','Levels and bosses',v=>v[0]==='l'||v[0]==='b')}<section><h3>មេរៀន<small>Lessons</small></h3><ul class="mlist">${opts.filter(o=>/^[sr]/.test(o.value)).map(o=>`<li><button type="button" data-go="${o.value}">${goName(o.value)}</button></li>`).join('')}</ul></section>
     ${seg('dev','ក្ដារចុច','Keyboard',{mac:'Mac',windows:'PC',ios:'iPhone',android:'Android'})}
     ${seg('pxs','រូបភាព','Look',{1:'រលោង',4:'ភីកសែល',6:'ក្រាស់',8:'៨ប៊ីត'})}

@@ -169,5 +169,10 @@ const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'
   const H=JSON.parse(await ev(pg,"(()=>{const w=active();padFor='';renderPad();const nk=nextKey(w);return JSON.stringify({txt:w.txt,shift:nk&&nk.shift,lit:!!document.querySelector('[data-hint]')});})()"));
   check('shift lessons have the shifted letters',K[0].join('')==='ឈឺែឬទ'&&K[2].includes('ឃ')&&K[3].includes('ៗ')&&K[4][0]==='ឆ'&&K[4][1]==='ឈ'&&H.lit,{K:K.map(k=>k.join(' ')),H});await pg.close();}
 
+ /* 19: destroying a typed word comes first: a word finished with no time left is cut down at once, and no typed word ever lands */
+ {const pg=await fresh();await jump(pg,'mpairs');await pg.waitForFunction(()=>window.__ev('!!active()'),null,{timeout:8000}).catch(()=>{});
+  const r=JSON.parse(await ev(pg,`(()=>{const w=active();w.y=GROUND+20;w.vy=200;locked=w;const a2=active();for(const u of w.u)typeUnit(u);return JSON.stringify({gone:!words.includes(w),txt:w.txt,same:a2===w,pos:w.pos,len:w.u.length,land:+landIn(w).toFixed(2)});})()`));
+  check('a word typed at the last moment is destroyed, not lost',r.gone,r);await pg.close();}
+
  check('no page errors',errors.length===0,errors.slice(0,3));
  await b.close();srv.close();fs.rmSync(ROOT,{recursive:true,force:true});const failed=results.filter(x=>!x).length;console.log(failed?failed+' FAILED':'ALL PASS');process.exit(failed?1:0);})();
