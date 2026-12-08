@@ -9,6 +9,10 @@ Typing games for the standard NiDA Khmer keyboard, split out of
 - **Letter Song (ចម្រៀងអក្សរ)** — `public/letter-song.html`. An ink-and-rice-paper rhythm game for children about
   4–6: letters fall down lanes and the child types each one on the phone's own Khmer keyboard (or taps the
   circles). "Wait for me" holds each note at the line; ten songs teach the 33 consonants.
+- **Bokator Strike** — `public/bokator/`. A Bokator fighter strikes the Khmer words you type: levels with five bosses
+  from Khmer myth, typing-tutor lessons (letters raised on water, fire and rock columns), training modes (60-second trial,
+  lookalike pairs, subscripts and vowels, sentences), and an on-screen keyboard that copies Mac, PC, iPhone or Android.
+  `tests/bokator-regressions.test.js` covers the bugs fixed so far and runs in CI on every pull request that touches it.
 - `public/index.html` is the games hub.
 
 Plain static files, no build step. Serve `public/` with any static server to try it locally.

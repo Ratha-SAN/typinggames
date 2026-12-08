@@ -1,0 +1,26 @@
+# Runs the Bokator Strike browser tests on every pull request that touches the game, so a bug that was fixed once
+# (lessons leaking into modes, the auto demo counting as the player, the power kick skipping lesson letters, the
+# trial resetting the campaign, weak-key timing, sentence scoring, the phone keyboards) cannot come back unnoticed.
+name: Bokator Strike tests
+on:
+  pull_request:
+    paths:
+      - 'public/bokator/**'
+      - 'tests/bokator-*.js'
+      - '.github/workflows/bokator-tests.yml'
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-24.04 # Playwright 1.57 has no Chromium build for ubuntu-latest (26.04) yet
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium
+        run: |
+          npm install -g playwright@1.57.0
+          npx -y playwright@1.57.0 install --with-deps chromium
+      - name: Regressions, phone keyboards
+        run: node tests/bokator-regressions.test.js
