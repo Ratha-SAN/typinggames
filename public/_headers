@@ -4,3 +4,9 @@
   Cache-Control: no-cache
 /*.webmanifest
   Cache-Control: no-cache
+/bokator/
+  Cache-Control: no-cache
+/bokator/index.html
+  Cache-Control: no-cache
+/bokator/sprites/*.json
+  Cache-Control: no-cache
