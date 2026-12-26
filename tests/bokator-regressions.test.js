@@ -174,5 +174,54 @@ const results=[];const check=(name,ok,info)=>{results.push(ok);console.log((ok?'
   const r=JSON.parse(await ev(pg,`(()=>{const w=active();w.y=GROUND+20;w.vy=200;locked=w;const a2=active();for(const u of w.u)typeUnit(u);return JSON.stringify({gone:!words.includes(w),txt:w.txt,same:a2===w,pos:w.pos,len:w.u.length,land:+landIn(w).toFixed(2)});})()`));
   check('a word typed at the last moment is destroyed, not lost',r.gone,r);await pg.close();}
 
+ /* 20: the page declares UTF-8 itself: served with no charset in the header (as python's http.server does), Khmer still reads right */
+ {const bare=http.createServer((q,s)=>{let p=path.join(ROOT,decodeURIComponent(q.url.split('?')[0]));if(p.endsWith('/'))p+='index.html';if(!fs.existsSync(p)){s.writeHead(404);return s.end();}
+   s.writeHead(200,{'Content-Type':p.endsWith('.html')?'text/html':T[path.extname(p)]||'application/octet-stream'});fs.createReadStream(p).pipe(s);}).listen(0);
+  const pg=await b.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));await pg.goto('http://localhost:'+bare.address().port+'/');await pg.waitForTimeout(1500);
+  const r=await pg.evaluate(()=>({cs:document.characterSet,title:document.title,ok:!!window.__ev}));check('Khmer reads right with no charset header',r.cs==='UTF-8'&&r.title.startsWith('ល្បុក្កតោ')&&r.ok&&!errs.length,{...r,errs:errs.slice(0,2)});await pg.close();bare.close();}
+
+ /* 21: a 1280x800 laptop sees the whole stage and the whole keyboard without scrolling */
+ {const pg=await b.newPage({viewport:{width:1280,height:800}});await pg.goto('http://localhost:'+port+'/');await pg.waitForTimeout(1200);
+  const r=await pg.evaluate(()=>({kb:Math.round(document.getElementById('kbd').getBoundingClientRect().bottom),st:Math.round(document.querySelector('.stage').getBoundingClientRect().bottom),vh:innerHeight}));
+  check('stage and keyboard fit a 1280x800 screen',r.kb<=r.vh&&r.st<r.kb,r);await pg.close();}
+
+ /* 22: on an iPhone the score and combo stay inside the screen, even with big numbers */
+ {const ctx=await b.newContext({...devices['iPhone 13']});const pg=await ctx.newPage();await pg.goto('http://localhost:'+port+'/');await pg.waitForTimeout(1200);
+  const r=await pg.evaluate(()=>{document.getElementById('score').textContent='9999';document.getElementById('combo').textContent='999';const c=document.getElementById('combo').getBoundingClientRect();return {right:Math.round(c.right),vw:innerWidth,sw:document.documentElement.scrollWidth};});
+  check('phone HUD stays inside the screen',r.right<=r.vw&&r.sw<=r.vw,r);await ctx.close();}
+
+ /* 23: rivals carry words: each letter knocks him back, the last knocks him down; a wrong key lets him strike back */
+ {const pg=await fresh();
+  const a=JSON.parse(await ev(pg,"(()=>{G.phase='wave';words.length=0;spawnFoe({x:F.x+230,kind:0,txt:'ទុក'});const f=FOES[FOES.length-1];f.mode='guard';f.atkT=99;locked=f.w;const x0=f.x;const bad=f.w.u[0]==='ក'?'ខ':'ក';typeUnit(bad);return JSON.stringify({x0,counter:f.mode,carry:f.w.foe===f,anchored:!!f.w.anchor});})()"));
+  await pg.waitForTimeout(1200);
+  await ev(pg,"(()=>{const f=FOES.find(f=>f.w);f.mode='guard';f.hurtT=0;f.atkT=99;window.__f=f;window.__x=f.x;locked=f.w;typeUnit(f.w.u[0]);return 1;})()");
+  await pg.waitForFunction(()=>window.__ev('window.__f.hurtT>0||Math.abs(window.__f.x-window.__x)>20'),null,{timeout:5000}).catch(()=>{});
+  const k=JSON.parse(await ev(pg,"JSON.stringify({moved:Math.round(Math.abs(window.__f.x-window.__x)),hurt:window.__f.hurtT>0})"));
+  await ev(pg,"(()=>{const f=window.__f;f.atkT=99;locked=f.w;for(const u of f.w.u.slice(f.w.pos))typeUnit(u);return 1;})()");
+  await pg.waitForFunction(()=>window.__ev("window.__f.mode==='ko'"),null,{timeout:8000}).catch(()=>{});
+  const d=JSON.parse(await ev(pg,"JSON.stringify({mode:window.__f.mode,word:words.some(w=>w.foe===window.__f)})"));
+  check('rivals: carried word, knock-back, knock-down, counter',a.carry&&a.anchored&&a.counter==='strike'&&(k.hurt||k.moved>20)&&d.mode==='ko'&&!d.word,{a,k,d});await pg.close();}
+
+ /* 24: a clean streak unlocks signature finishers (spinning elbow at 15) and the camera punches in on it */
+ {const pg=await fresh();
+  const r=JSON.parse(await ev(pg,"(()=>{const o={};for(const n of [0,3,6,10,15]){CLEAN=n;o[n]=sigMove();}CLEAN=0;return JSON.stringify(o);})()"));
+  await ev(pg,"punch(F.x,GROUND-200,.1,.3);1");await pg.waitForTimeout(120);const z=+(await ev(pg,'zk'));
+  check('signature moves follow the clean streak, with a camera punch-in',r[0]===null&&r[3]==='elbow'&&r[6]==='knee'&&r[10]==='flyknee'&&r[15]==='spinelbow'&&z>1.05,{r,z});await pg.close();}
+
+ /* 25: krama rank: white, green, blue, red, brown, black, gold; promoted one step by accuracy and speed, and saved */
+ {const pg=await fresh();
+  const r=JSON.parse(await ev(pg,"(()=>{RANK=0;RK.length=0;const t=performance.now()/1000;for(let i=0;i<60;i++)RK.push({ok:i%20!==0,t:t-60+i*.5});rankCheck();const a=RANK;RK.length=0;for(let i=0;i<60;i++)RK.push({ok:i%2===0,t:t-60+i*.5});rankCheck();return JSON.stringify({order:RANKS.map(r=>r.en).join(),fast:a,sloppy:RANK,saved:store.get('bk_rank')});})()"));
+  check('krama rank order and promotion',r.order==='white,green,blue,red,brown,black,gold'&&r.fast===1&&r.sloppy===1&&r.saved===1,r);await pg.close();}
+
+ /* 26: after a fight: speed, accuracy, the three weakest keys, and a drill on them that returns to the campaign */
+ {const pg=await fresh();await jump(pg,'l2');await pg.waitForTimeout(300);
+  await ev(pg,"FS={k:40,g:36,span:30,lt:0,miss:{'ក':3,'ង':2,'ឹ':1}};showFight();1");
+  const c=await pg.evaluate(()=>({shown:!document.getElementById('fightm').hidden,text:document.querySelector('#fightm .fstats').textContent}));
+  await pg.waitForTimeout(500);await pg.click('#fightm [data-a=weak]');
+  const m=JSON.parse(await ev(pg,"JSON.stringify({mode:G.mode,U:G.weakU,P:PAUSED})"));
+  await ev(pg,"G.weakN=12;words.length=0;1");await pg.waitForTimeout(400);
+  const e=JSON.parse(await ev(pg,"JSON.stringify({mode:G.mode,level})"));
+  check('fight stats and the weak-key drill',c.shown&&c.text.includes('៩០%')&&m.mode==='weak'&&m.U.join()==='ក,ង,ឹ'&&!m.P&&e.mode===null&&e.level===2,{c,m,e});await pg.close();}
+
  check('no page errors',errors.length===0,errors.slice(0,3));
  await b.close();srv.close();fs.rmSync(ROOT,{recursive:true,force:true});const failed=results.filter(x=>!x).length;console.log(failed?failed+' FAILED':'ALL PASS');process.exit(failed?1:0);})();

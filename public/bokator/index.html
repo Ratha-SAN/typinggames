@@ -7,7 +7,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&family=Moul&family=Silkscreen:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&family=Moul&display=swap">
 <style>
 /* Layout: one night stage (canvas) on top, the Khmer letter pad under it, short notes below. Single dark look on purpose: it is a game screen. */
 :root{
@@ -61,8 +61,10 @@ canvas{display:block;width:100%;height:100%;touch-action:manipulation;image-rend
 .notes strong{color:var(--krama-white);font-weight:600}
 @media (max-width:620px){.krow{gap:3px}.kbd{gap:3px}.key{height:42px;font-size:18px;border-radius:4px}.key small{display:none}.krow .key.wide{font-size:0}.krow .key.wide::after{content:'⇧';font-size:18px}}
 @media (max-height:880px) and (pointer:fine){:root{--below:330px}.key{height:42px}.kbd{gap:4px}.krow{gap:4px}body{padding-block:10px 30px}.wrap{gap:10px}}
-h1,.status,.mv,.chip,.padlabel,.tools{font-family:"Silkscreen","Kantumruy Pro",monospace}
-.mv,.key,.stage,.chip{border-radius:0!important}
+/* one painted look, matching the fighter and the night scene: Moul for titles, Kantumruy Pro for everything else */
+h1{font-family:Moul,"Kantumruy Pro",serif;font-weight:400;letter-spacing:0}h1 span{font-family:var(--font-ui)}
+.status,.mv,.chip,.padlabel,.tools{font-family:var(--font-ui)}
+.gear{font-family:system-ui,-apple-system,"Segoe UI Symbol","Apple Symbols","Noto Sans Symbols 2",sans-serif}
 /* phone keyboards (iPhone, Android): InkBow's shape — 12 keys across, a centred row of 10, a function row — in the game's
    night colours: raised rounded keys of dusk violet, cream letters, a gold-and-krama-red ring on the key to press next */
 .kbd.phone{--kw:calc((100% - 11*var(--kg,4px))/12);gap:6px;padding:4px 2px;background:linear-gradient(#0f0b1d,#0b0816);border-radius:12px;box-shadow:inset 0 1px 0 #e3b45630}
@@ -100,6 +102,7 @@ h1,.status,.mv,.chip,.padlabel,.tools{font-family:"Silkscreen","Kantumruy Pro",m
 .kbd.phone .key.wide::after{content:none!important}.kbd.phone .krow .key.wide{font-size:20px!important}.kbd.phone .key small{display:block!important}
 .pausem{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#0b0818b3;backdrop-filter:blur(3px);font-family:"Kantumruy Pro",var(--font-ui)}
 .pausem[hidden]{display:none}
+.fstats{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 12px;font-size:15px}.fstats dt{color:var(--mist)}.fstats dd{margin:0;font-weight:700;color:var(--krama-white)}.fstats .wk{font-family:Moul,"Kantumruy Pro",serif;font-size:22px;color:var(--gold);letter-spacing:.3em}
 .pcard{width:min(340px,88%);max-height:92%;display:flex;flex-direction:column;background:#1a1533;border:1px solid #f2b54440;border-radius:16px;box-shadow:0 16px 40px #000b;padding:14px;overflow:hidden}
 .pcard h2{margin:0 0 10px;font-size:20px;color:var(--gold);display:flex;gap:8px;align-items:baseline}
 .pcard h2 small,.pmenu button small,.plist small{font-size:11px;color:var(--mist);font-weight:400}
@@ -188,7 +191,9 @@ body.sheet .msheet{display:flex;flex-direction:column;position:fixed;z-index:30;
       <button type="button" data-a="lessons">☰ ជ្រើសមេរៀន<small>Choose a lesson</small></button>
       <button type="button" data-a="settings">⚙ ការកំណត់<small>Settings</small></button></div>
     <div class="plist" hidden><div class="phead"><button type="button" data-a="back" aria-label="Back">‹</button><h2>មេរៀន<small>Lessons</small></h2></div><ul></ul></div>
-  </div></div><canvas id="cv" width="1280" height="720" aria-label="Bokator fighter running and flipping to slice thrown Khmer words"></canvas></div>
+  </div></div><div id="fightm" class="pausem" hidden><div class="pcard"><div class="pmenu"><h2>ឈ្នះ!<small>Fight won</small></h2><dl class="fstats"></dl>
+      <button type="button" data-a="weak" class="pbig">⌨ ហាត់គ្រាប់ចុចទាំងនេះ<small>Drill these keys</small></button>
+      <button type="button" data-a="go">▶ បន្ត<small>Continue</small></button></div></div></div><canvas id="cv" width="1280" height="720" aria-label="Bokator fighter running and flipping to slice thrown Khmer words"></canvas></div>
 
   <div class="padrow">
     <div class="padlabel" id="padlabel">Type the gold-ringed word before it lands, on this NiDA keyboard or your own keyboard (Khmer or not: the keys map to NiDA).</div>
@@ -252,7 +257,7 @@ const KRAMA={red:['#2a0510','#5c0a1c','#a3142a','#e0313b','#ff7a2a','#ffc23d','#
 /* ---------- sound: everything is synthesized with Web Audio (no audio files). Audio starts on the first key or tap,
    as browsers require. Music: an original loop in the spirit of a pinpeat ensemble, on a D pentatonic scale:
    roneat (xylophone) melody in octaves, kong (gong circle) on the downbeats, skor (barrel drum) and chhing (finger cymbals) */
-const SND=(()=>{let ac=null,master,sfx,mus,noise,nextT=0,step=0,timer=null,on={sfx:true,mus:true};
+const SND=(()=>{let ac=null,master,sfx,mus,noise,nextT=0,step=0,timer=null,on={sfx:true,mus:true},tempo=1;
   const SC=[0,2,4,7,9],note=i=>146.83*Math.pow(2,(SC[((i%5)+5)%5]+12*Math.floor(i/5))/12);   // D3 pentatonic, i = scale step
   function init(){if(ac)return;ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=.7;master.connect(ac.destination);
     const comp=ac.createDynamicsCompressor();comp.connect(master);sfx=ac.createGain();sfx.connect(comp);mus=ac.createGain();mus.gain.value=.38;mus.connect(comp);
@@ -276,7 +281,7 @@ const SND=(()=>{let ac=null,master,sfx,mus,noise,nextT=0,step=0,timer=null,on={s
       if(s16===4||s16===12)hiss(mus,t,.32,.12,'bandpass',7200,null,4);                 // chhing (open)
       else if(s16%4===0)hiss(mus,t,.05,.1,'bandpass',8500,null,4);                      // chhep (closed)
       if(s16%2===0)tone(mus,'triangle',note(0)/2,t,ST*1.8,.06);                        // soft drone pulse
-      nextT+=ST;step++;}}
+      nextT+=ST/tempo;step++;}}
   const now=()=>ac?ac.currentTime:0,ok=()=>ac&&on.sfx;
   return {unlock(){init();if(ac.state==='suspended')ac.resume();},
     set(k,v){on[k]=v;if(!ac)return;if(k==='sfx')sfx.gain.value=v?1:0;else mus.gain.setTargetAtTime(v?.38:0,ac.currentTime,.1);},
@@ -291,6 +296,14 @@ const SND=(()=>{let ac=null,master,sfx,mus,noise,nextT=0,step=0,timer=null,on={s
       if(n>=5)for(let i=0;i<24;i++)hiss(sfx,t+.35+Math.random()*.8,.03,.25*Math.random()+.05,'highpass',4000+Math.random()*3000);},   // firework crackle
     boom(n){if(!ok())return;const t=now(),L=.25+.15*n;tone(sfx,'sine',90+10*n,t,L,.5+.1*n,28);hiss(sfx,t,L+.15,.4+.1*n,'lowpass',900+300*n,120);
       if(n>=5){tone(sfx,'sine',40,t+.05,1.4,.6,25);hiss(sfx,t+.2,1.6,.25,'lowpass',500,80);}},
+    /* the skor (barrel drum) on every blow: a low skin thump and the slap of the hand */
+    drum(n=1){if(!ok())return;const t=now();tone(sfx,'sine',n>1?82:96,t,.3,.55+.15*n,40);hiss(sfx,t,.035,.25,'bandpass',900,null,1.2);if(n>1)tone(sfx,'sine',64,t+.09,.35,.45,34);},
+    /* music speeds up with the combo: up to 30% faster */
+    tempo(k){tempo=Math.max(1,Math.min(1.3,k));},
+    /* a crowd cheer: many voices (formant-filtered noise) swelling and fading, and a few claps */
+    cheer(k=1){if(!ok())return;const t=now(),n=Math.round(10+10*k);
+      for(let i=0;i<n;i++){const d=.5+Math.random()*.9*k,st=t+Math.random()*.35,f=450+Math.random()*1500;hiss(sfx,st,d,.05+.05*Math.random(),'bandpass',f,f*(1.15+Math.random()*.3),6);}
+      hiss(sfx,t,1.2*k,.12,'lowpass',2200,700);for(let i=0;i<Math.round(8*k);i++)hiss(sfx,t+.1+Math.random()*1.1*k,.02,.2,'highpass',2500);},
     hurt(){if(!ok())return;tone(sfx,'sawtooth',320,now(),.2,.18,110);}};})();
 ['keydown','pointerdown'].forEach(ev=>addEventListener(ev,()=>SND.unlock(),{capture:true}));
 const pfx=[];let pfxFrame=null,pfxImg=null;const pfxC=document.createElement('canvas'),pfxX=pfxC.getContext('2d');
@@ -342,7 +355,13 @@ function darkness(){if(lightR<=1)return;if(darkC.width!==W){darkC.width=W;darkC.
   const fx=F.x+camOX,fy=GROUND-170,gr=darkX.createRadialGradient(fx,fy,lightR*.55,fx,fy,lightR);gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(1,'rgba(0,0,0,0)');darkX.fillStyle=gr;darkX.fillRect(0,0,W,H);
   const mx=moonX()+camOX,g2=darkX.createRadialGradient(mx,150,40,mx,150,200);g2.addColorStop(0,'rgba(0,0,0,.9)');g2.addColorStop(1,'rgba(0,0,0,0)');darkX.fillStyle=g2;darkX.fillRect(0,0,W,H);
   out.drawImage(darkC,0,0);}
-function present(){out.setTransform(1,0,0,1,0,0);
+/* ---------- impact: a short camera punch-in toward a blow, and slow motion for the last rival of a round and boss finishers.
+   Both run on real time, so they still end while the hit-stop freezes the world */
+let zAmt=0,zT=9,zDur=0,zx=0,zy=0,zk=1,slowT=0;
+function punch(x,y,amt,dur=.12){if(reduce)return;if(amt>=zAmt*(zT<zDur?1:0)){zAmt=amt;zDur=dur;zT=0;zx=x+camOX;zy=y+camOY;}}
+function slowmo(t){if(!reduce)slowT=Math.max(slowT,t);}
+function impactTick(rdt){zT+=rdt;const e=zT<.06?zT/.06:zT<zDur?1:Math.max(0,1-(zT-zDur)/.28);zk=1+zAmt*e;if(e<=0)zAmt=0;slowT=Math.max(0,slowT-rdt);}
+function present(){if(zk>1.001){const X=Math.max(0,Math.min(W,zx)),Y=Math.max(0,Math.min(H,zy));out.setTransform(zk,0,0,zk,X*(1-zk),Y*(1-zk));}else out.setTransform(1,0,0,1,0,0);
   if(PX===1){   // Smooth: the layers go straight to the screen at full resolution, effects smoothed
     out.imageSmoothingEnabled=true;for(const L of [LB,LF,LX])out.drawImage(L.c,0,0);drawFx(out,W,H,true);darkness();out.drawImage(LT.c,0,0);
     if(flash>0&&!reduce){out.fillStyle=`rgba(255,240,230,${flash*.5})`;out.fillRect(0,0,W,H);}return;}
@@ -573,25 +592,31 @@ let PAIRS=null;function lookPairs(){if(PAIRS)return PAIRS;const set=new Set(WORD
   return PAIRS=out;}
 /* short everyday sentences, one word at a time (unverified by a native speaker: please check) */
 const SENTS=['ខ្ញុំ ទៅ សាលា','ម្ដាយ ធ្វើ ម្ហូប','យើង រៀន ភាសា ខ្មែរ','គាត់ អាន សៀវភៅ','ក្មេង លេង បាល់','ឪពុក ធ្វើ ស្រែ','ព្រះ ច័ន្ទ ភ្លឺ ណាស់','ខ្ញុំ ស្រឡាញ់ កម្ពុជា','សូម អរគុណ','អង្គរវត្ត ស្អាត ណាស់','ទឹក ទន្លេ ហូរ ខ្លាំង','បងប្អូន ជួយ គ្នា','សិស្ស សរសេរ អក្សរ','គ្រូ បង្រៀន យើង','ខ្ញុំ ញ៉ាំ បាយ'];
-const MODEN={pairs:'ពាក្យស្រដៀង',sub:'ជើង និងស្រៈ',trial:'ប្រកួតពេល',sent:'ប្រយោគ'};
+const MODEN={pairs:'ពាក្យស្រដៀង',sub:'ជើង និងស្រៈ',trial:'ប្រកួតពេល',sent:'ប្រយោគ',weak:'ហាត់គ្រាប់ចុចខ្សោយ'};
 function startMode(m){if(!G.mode&&G.phase!=='learn'&&G.phase!=='learnbreak')G.saved={level,wave:G.wave};   /* remember the campaign to return to */
   PIL.length=0;G.lesson=0;G.mode=m;G.phase='drill';words.length=0;balls.length=0;queue.length=0;locked=null;spawnT=1;level=m==='trial'||m==='sub'?5:Math.max(level,2);deck=[];deckLevel=0;
-  if(m==='trial'){G.tT=60;G.tChars=0;}if(m==='sent'){G.sent=null;}banner={txt:MODEN[m],sub:m==='trial'?'៦០ វិនាទី':'',age:0};}
+  if(m==='trial'){G.tT=60;G.tChars=0;}if(m==='weak'){G.weakN=0;G.wk=G.wm=0;}if(m==='sent'){G.sent=null;}banner={txt:MODEN[m],sub:m==='trial'?'៦០ វិនាទី':'',age:0};}
 function endTrial(){const cpm=G.tChars,best=Math.max(cpm,store.get('bk_best')||0);store.set('bk_best',best);
   banner={txt:KD(cpm)+' តួ/នាទី',sub:'ល្អបំផុត '+KD(best),age:-1.5};SND.destroy(5);G.mode=null;G.phase='break';G.breakT=4;const sv=G.saved||{level:1,wave:1};level=sv.level;G.wave=sv.wave;G.saved=null;deck=[];}   /* back to where the campaign was */
 function spawnPair(){const P=lookPairs();if(!P.length){spawnWord();return;}const [a,b]=P[Math.floor(Math.random()*P.length)],sw=Math.random()<.5;
   spawnWord({txt:sw?b:a});const w1=words[words.length-1];spawnWord({txt:sw?a:b,x:w1.x,y:w1.y,vx:w1.vx,vy:w1.vy});const w2=words[words.length-1];
   w1.x-=w1.width/2+30;w2.x+=w2.width/2+30;}
+/* the short drill after a fight: 12 letters and words built on the fight's three weakest keys, then back to the campaign */
+function weakText(){const U=G.weakU||[],u=U[Math.floor(Math.random()*U.length)];if(!u)return nextWord();
+  const c=WORDS.filter(w=>{const v=units(w);return v.length<=4&&v.includes(u);});return Math.random()<.45||!c.length?u:c[Math.floor(Math.random()*c.length)];}
+function endWeak(){const acc=G.wk?Math.round(100*(G.wk-G.wm)/G.wk):100;banner={txt:'ល្អណាស់!',sub:'ត្រឹមត្រូវ '+KD(acc)+'%',age:-1};SND.destroy(4);
+  G.mode=null;G.phase='break';G.breakT=2.5;const sv=G.saved||{level:1,wave:1};level=sv.level;G.wave=sv.wave;G.saved=null;deck=[];}
 function drill(dt){const m=G.mode;
+  if(m==='weak'){if(G.weakN>=12){if(!words.length)endWeak();return;}}
   if(m==='trial'){G.tT-=dt;if(G.tT<=0){endTrial();return;}}
   if(m==='sent'){if(G.sentFail){G.sentFail=0;for(let i=words.length-1;i>=0;i--)if(words[i].sent)words.splice(i,1);G.sentI=0;G.sentOk=0;spawnT=1.4;banner={txt:'ម្ដងទៀត',sub:G.sent.join(''),age:0};}   /* a lost word: the sentence starts over */
     if(!G.sent||(G.sentI>=G.sent.length&&!words.some(w=>!w.doomed))){if(G.sent&&G.sentOk>=G.sent.length){banner={txt:'ល្អណាស់!',sub:'',age:0};SND.destroy(4);}
       const t=SENTS[Math.floor(Math.random()*SENTS.length)];G.sent=t.split(' ');G.sentI=0;G.sentOk=0;spawnT=1.2;}
     spawnT-=dt;if(spawnT<=0&&G.sentI<G.sent.length&&!words.some(w=>!w.doomed)){spawnWord({txt:G.sent[G.sentI++]});words[words.length-1].sent=1;spawnT=.25;}return;}
   if(!words.some(w=>!w.doomed))spawnT=Math.min(spawnT,.25);
-  spawnT-=dt;if(spawnT<=0){if(m==='pairs'){if(words.filter(w=>!w.doomed).length<=1)spawnPair();spawnT=2.4/PACE;}else{spawnWord();spawnT=(m==='trial'?1.2:2)/PACE;}}}
+  spawnT-=dt;if(spawnT<=0){if(m==='pairs'){if(words.filter(w=>!w.doomed).length<=1)spawnPair();spawnT=2.4/PACE;}else{spawnWord();if(m==='weak')G.weakN=(G.weakN||0)+1;spawnT=(m==='trial'?1.2:m==='weak'?1.6:2)/PACE;}}}
 
-function pickText(){if(G.mode)return nextWord();return Math.random()<(HI[level]<=2?.45:.25)?LETTERS[Math.floor(Math.random()*LETTERS.length)]:nextWord();}
+function pickText(){if(G.mode==='weak')return weakText();if(G.mode)return nextWord();return Math.random()<(HI[level]<=2?.45:.25)?LETTERS[Math.floor(Math.random()*LETTERS.length)]:nextWord();}
 function checkLevel(){}
 /* ---------- learn mode, one keyboard row at a time: that row's letters hang still, left to right, each at one of three
    heights (low, middle, high). Type them in order; he walks along and hits each with a move of the matching height:
@@ -700,7 +725,7 @@ const KH_MV={'jab':'ដាល់ស្រាល','straight':'ដាល់ត្�
   'high roundhouse':'ទាត់វាសខ្ពស់','back kick':'ទាត់ក្រោយ','flying kick':'ទាត់ហោះ','jump kick':'លោតទាត់','high jump kick':'លោតទាត់ខ្ពស់','cartwheel':'ត្រឡប់ចំហៀង',
   'back handspring':'ត្រឡប់ក្រោយ','back up':'ថយ','counter':'វាយតប','dodge':'គេច','hit by dark self':'ត្រូវស្រមោលវាយ','hit':'ត្រូវវាយ','line up':'តម្រង់',
   'miss':'ខុស','missed':'ខកខាន','run':'រត់','rush':'ប្រញាប់','step':'ឈាន','step back':'ថយមួយជំហាន','walk':'ដើរ','walk back':'ដើរថយ'};
-const KH_PRE={'running':'រត់','flying':'ហោះ','combo':'បន្ត'};
+const KH_PRE={signature:'ក្បាច់ពិសេស ·','running':'រត់','flying':'ហោះ','combo':'បន្ត'};
 function khLabel(t){if(!t)return '';const bang=t.endsWith('!');let s=t.replace(/!$/,'').trim().toLowerCase(),pre='',air=false;
   if(s.startsWith('air ')){air=true;s=s.slice(4);}
   for(const k in KH_PRE)if(s.startsWith(k+' ')&&KH_MV[s.slice(k.length+1)]){pre=KH_PRE[k]+' ';s=s.slice(k.length+1);break;}
@@ -846,7 +871,18 @@ function bossHit(){const b=boss;if(!b||b.state!=='fight')return;b.hp--;b.hurtT=.
   if(b.type==='krut')spawnFx('feathers',cx,cy+20*FXPX,{palette:['#6a1a10','#a01e30','#e0313b','#f2b544','#fff3c4','#ffffff'],glow:'#ffd36a'});
   if(b.type==='reahu')spawnFx('darkExp',cx,cy+50*FXPX*.5,{scale:.5,palette:VIOLET});
   if(b.type==='dark'&&D){spawnFx('darkExp',D.x,GROUND+4,{scale:.55,palette:RAD});D.stunT=Math.max(D.stunT,1);D.mode='stunned';D.clip='hit';}
-  SND.boom(3);if(b.hp<=0){b.state='die';b.dieT=1.6;banner={txt:KM[b.type]+' ✦',sub:'',age:0};D&&(D.prompt=null);}}
+  SND.boom(3);{const [zx2,zy2]=bossCenter();punch(zx2,zy2,b.hp<=0?.18:.05,b.hp<=0?.9:.12);}if(b.hp<=0){slowmo(1.1);SND.cheer(1.4);b.state='die';b.dieT=1.6;banner={txt:KM[b.type]+' ✦',sub:'',age:0};D&&(D.prompt=null);}}
+/* ---------- after each fight (a level and its boss): speed, accuracy and the three weakest keys, with a short drill on them ---------- */
+let FS={k:0,g:0,span:0,lt:0,miss:{}};
+function fightKey(ok,need){if(G.mode==='weak'){G.wk=(G.wk||0)+1;if(!ok)G.wm=(G.wm||0)+1;return;}if(G.mode||G.lesson||G.phase==='learn'||G.phase==='learnbreak')return;
+  const t=performance.now()/1000;FS.k++;if(ok)FS.g++;else FS.miss[need]=(FS.miss[need]||0)+1;if(FS.lt)FS.span+=Math.min(2.5,t-FS.lt);FS.lt=t;}
+function fightWeak(){const m=Object.keys(FS.miss).sort((a,b)=>FS.miss[b]-FS.miss[a]);for(const u of weakUnits(6))if(!m.includes(u))m.push(u);return m.slice(0,3);}
+function showFight(){if(FS.k<10){FS={k:0,g:0,span:0,lt:0,miss:{}};return;}const cpm=Math.round(60*FS.g/Math.max(1,FS.span)),acc=Math.round(100*FS.g/FS.k),wk=fightWeak();
+  const m=$('fightm');m.querySelector('.fstats').innerHTML=`<dt>ល្បឿន</dt><dd>${KD(cpm)} តួ/នាទី</dd><dt>ត្រឹមត្រូវ</dt><dd>${KD(acc)}%</dd><dt>ក្រមា</dt><dd><i style="display:inline-block;width:22px;height:10px;margin-right:6px;background:${RANKS[RANK].c};border:1px solid #fbf3e699"></i>${RANKS[RANK].km} · ${RANKS[RANK].en}</dd>`+(wk.length?`<dt>គ្រាប់ចុចខ្សោយ</dt><dd class="wk">${wk.map(show).join(' ')}</dd>`:'');
+  m.querySelector('[data-a=weak]').hidden=!wk.length;m._wk=wk;m.hidden=false;PAUSED=true;pauseAt=performance.now();document.body.classList.add('paused');FS={k:0,g:0,span:0,lt:0,miss:{}};
+  if(typeof nat!=='undefined')nat.blur();}
+function closeFight(drillIt){const m=$('fightm');m.hidden=true;PAUSED=false;document.body.classList.remove('paused');
+  if(drillIt&&m._wk&&m._wk.length){startMode('weak');G.weakU=m._wk;}}
 function bossGone(){const b=boss,[cx,cy]=bossCenter();SND.boom(5);shake=16;flash=.2;
   if(b.type==='yeak'){spawnFx('dirtExp',cx,GROUND+4);spawnFx('firework',cx,cy,FIRE_KRAMA);}
   if(b.type==='naga'){spawnFx('waveCrash',cx,GROUND+4,{palette:WATER});spawnFx('geyser',cx,GROUND+4,{palette:WATER});}
@@ -855,7 +891,8 @@ function bossGone(){const b=boss,[cx,cy]=bossCenter();SND.boom(5);shake=16;flash
   if(b.type==='dark'){spawnFx('darkExp',D?D.x:cx,GROUND+4);D=null;}
   cols.length=0;bossFx.length=0;boss=null;score+=5;$('score').textContent=score;const nb=Math.max(BEAT,level);levelUp();
   if(nb>BEAT){const got=UNLOCK.slice(BEAT,nb).flat();setBeat(nb);AMMO=ammoMax();const KN={...KH_MV,highjump:'លោតទាត់ខ្ពស់'};
-    banner.sub='ក្បាច់ថ្មី៖ '+got.map(k=>KN[(MV[k]?MV[k].name:k).toLowerCase()]||KN[k]).filter(Boolean).concat(['ចម្ងាយ +១']).join(' · ');}}
+    banner.sub='ក្បាច់ថ្មី៖ '+got.map(k=>KN[(MV[k]?MV[k].name:k).toLowerCase()]||KN[k]).filter(Boolean).concat(['ចម្ងាយ +១']).join(' · ');}
+  setTimeout(showFight,1800);}
 /* ---------- the Dark Self: his own moves in shadow. He walks in, telegraphs a blow with a letter over his head;
    type it in time and the hero dodges and counters with a roundhouse that throws him far away (stunned a while).
    Miss it and the blow lands: damage and a stagger that holds up the hero's strikes. Between fights he hurls dark words. */
@@ -912,18 +949,20 @@ function foeStrike(f,quick){const K=['jab','cross','kick','lowkick','elbow','kne
 function foeCounter(){if(!FOES.length)return;   /* a wrong key: the rival you are fighting (or the nearest) strikes back */
   let f=locked&&locked.foe;if(!f||f.mode==='ko')f=FOES.filter(g=>g.mode!=='ko').sort((a,b)=>Math.abs(a.x-F.x)-Math.abs(b.x-F.x))[0];
   if(!f||f.mode==='strike'||f.mode==='ko'||Math.abs(f.x-F.x)>420)return;f.hurtT=0;foeStrike(f,true);}
-function foeHit(f,power){if(f.mode==='ko')return;f.x=clampX(f.x+(f.x>F.x?1:-1)*(power?70:38));f.hurtT=power?.4:.26;f.clip='hit';f.t=0;
+function foeHit(f,power){if(f.mode==='ko')return;punch(f.x,GROUND-230,power?.07:.035,.1);stop=reduce?0:Math.max(stop,power?.09:.06);f.x=clampX(f.x+(f.x>F.x?1:-1)*(power?70:38));f.hurtT=power?.4:.26;f.clip='hit';f.t=0;
   if(f.mode==='strike'){f.mode='guard';f.atkT=Math.max(f.atkT,1.6/PACE);}}   // a blow breaks his own attack
 function foeKO(f,shot){const dir=f.x>=F.x?1:-1;f.mode='ko';f.koT=0;f.hurtT=0;f.vx=dir*Math.min(560,shot&&shot.vx?Math.abs(shot.vx)*1.3:520);f.vy=520;f.y=1;f.clip='hit';f.t=0;f.w=null;
-  spawnFx('critHit',f.x,GROUND-230+26*FXPX,{flip:dir<0,palette:KRAMA.red});SND.boom(2);shake=Math.max(shake,14);rings.push({x:f.x,y:GROUND-230,age:0});G.kos=(G.kos||0)+1;}
+  spawnFx('critHit',f.x,GROUND-230+26*FXPX,{flip:dir<0,palette:KRAMA.red});SND.boom(2);shake=Math.max(shake,14);rings.push({x:f.x,y:GROUND-230,age:0});G.kos=(G.kos||0)+1;
+  const last=G.phase==='wave'&&G.left===0&&!words.some(v=>v.foe||!v.doomed);punch(f.x,GROUND-230,last?.16:.08,last?.7:.25);if(last){slowmo(.8);SND.cheer(1);}}
 function updateFoes(dt){for(let i=FOES.length-1;i>=0;i--){const f=FOES[i];f.t+=dt;
   if(f.mode==='ko'){f.koT+=dt;f.x+=f.vx*dt;f.vx*=Math.pow(.08,dt);if(f.y>0){f.vy-=1700*dt;f.y=Math.max(0,f.y+f.vy*dt);f.rot=Math.min(Math.PI/2,f.rot+dt*5.5);if(f.y===0){burst(f.x,GROUND-6,14,.6);SND.boom(1);shake=Math.max(shake,6);}}
     else f.rot=Math.PI/2;if(f.koT>1.5){f.alpha-=dt*2.2;if(f.alpha<=0)FOES.splice(i,1);}continue;}
   if(!words.includes(f.w)){FOES.splice(i,1);continue;}   // the round was reset
   const dist=f.x-F.x,ad=Math.abs(dist);if(f.mode!=='strike')f.face=dist<0?1:-1;
   if(f.hurtT>0){f.hurtT-=dt;f.clip='hit';if(f.hurtT<=0){f.clip='guard';f.t=0;if(f.mode==='walk')f.mode='guard';}continue;}
-  if(f.mode==='walk'){if(ad>200){f.x-=Math.sign(dist)*Math.min(WALKV*.6*dt,ad-200);f.clip='walk';}else{f.mode='guard';f.clip='guard';f.t=0;}}
-  else if(f.mode==='guard'){f.clip='guard';if(ad>300)f.mode='walk';else if(ad<140)f.x=clampX(f.x+Math.sign(dist||1)*Math.min(WALKV*.5*dt,140-ad));f.atkT-=dt;if(f.atkT<=0&&koT<=0)foeStrike(f,false);}
+  const ahead=FOES.filter(g=>g!==f&&g.mode!=='ko'&&Math.sign(g.x-F.x)===Math.sign(dist)&&(Math.abs(g.x-F.x)<ad-1||Math.abs(Math.abs(g.x-F.x)-ad)<=1&&FOES.indexOf(g)<i)).length,stand=200+150*ahead;   /* a second rival waits behind the first */
+  if(f.mode==='walk'){if(ad>stand){f.x-=Math.sign(dist)*Math.min(WALKV*.6*dt,ad-stand);f.clip='walk';}else{f.mode='guard';f.clip='guard';f.t=0;}}
+  else if(f.mode==='guard'){f.clip='guard';if(ad>stand+100)f.mode='walk';else{const near=Math.max(140,stand-60);if(ad<near)f.x=clampX(f.x+Math.sign(dist||1)*Math.min(WALKV*(ahead?1:.5)*dt,near-ad));}if(!ahead){f.atkT-=dt;if(f.atkT<=0&&koT<=0)foeStrike(f,false);}}
   else if(f.mode==='strike'){f.hitAt-=dt;if(f.hitAt<=0&&f.hitAt>-1){f.hitAt=-9;if(Math.abs(f.x-F.x)<250&&koT<=0){hurt(f.dmg,f.x);spawnFx('hitSpark',F.x,GROUND-200+20*FXPX,{flip:f.x>F.x,palette:KRAMA.red});}}
     if(f.t>f.endAt){f.mode='guard';f.clip='guard';f.t=0;f.spd=null;f.atkT=(4+Math.random()*2.5)/PACE;}}}}
 function drawFoes(){if(!meta||!FOES.length)return;for(const f of FOES){const c=meta.clips[f.clip]||meta.clips.guard,fps=fpsOf(f.clip);
@@ -1064,11 +1103,12 @@ function typeUnit(u){
   if(koT>0||PAUSED)return;const w=active();if(!w)return;
   F.idleFor=0;
   const need=w.u[w.pos],kk=ks(need);if(G.lesson&&!autoTyping){G.lk=(G.lk||0)+1;if(u!==need)G.lm=(G.lm||0)+1;}
-  if(u===need){kk.n++;if(w.pos>0&&clock-lastKeyT<2.5){kk.t+=clock-lastKeyT;kk.c++;}   /* the wait before a word's first key is not typing time */lastKeyT=clock;if(G.mode==='trial'&&!autoTyping)G.tChars++;w.pos++;combo++;locked=w;const fin=w.pos>=w.u.length;streak=clock-lastOk<.45?streak+1:1;lastOk=clock;
+  if(!autoTyping)fightKey(u===need,need);
+  if(u===need){kk.n++;if(w.pos>0&&clock-lastKeyT<2.5){kk.t+=clock-lastKeyT;kk.c++;}   /* the wait before a word's first key is not typing time */lastKeyT=clock;if(G.mode==='trial'&&!autoTyping)G.tChars++;rankKey(1);w.pos++;combo++;if(!autoTyping&&combo%15===0)SND.cheer(.6+Math.min(1,combo/60));locked=w;const fin=w.pos>=w.u.length;streak=clock-lastOk<.45?streak+1:1;lastOk=clock;
     SND.key(w.pos,streak>=4);w.flashT=.15;{const ux=w.x-w.width/2+prefixWidth(w,w.pos)-14;burst(ux,w.y,6,.35);}queue.push({w,unit:w.pos,fin,p:streak>=4});if(fin&&!w.anchor&&!w.learn&&landIn(w)<.4){lastCut(w);return;}   /* typed with no time left before it lands: cut it down now */if(fin){w.doomed=true;locked=null;store.set('bk_keys',KS);if(autoTyping){}else if(w.miss){CLEAN=0;pace(-.02);}else{CLEAN++;pace(.03);if(CLEAN%10===0){banner={txt:'ជាប់ '+KD(CLEAN)+'!',sub:'',age:0};AMMO=ammoMax();score+=5;$('score').textContent=score;SND.destroy(4);}}
       if(!w.miss&&!w.anchor){AMMO=Math.min(ammoMax(),AMMO+.5);if(hjOk()&&PWR<1){PWR=Math.min(1,PWR+.25);if(PWR>=1){SND.destroy(2);burst(F.x,GROUND-150-F.y,24,1);}}}}
     if(!['dash','atk','travel','wait','ranged','backstep','hurt','stepm'].includes(F.mode)||(F.mode==='travel'&&F.mv.then!=='strike')||(F.mode==='backstep'&&F.stepThen!=='strike')){releaseNick();nextAttack();}
-  }else{kk.m++;lastKeyT=clock;if(!autoTyping){CLEAN=0;pace(-.05);}G.flashKey=clock+.9;padFor='';combo=0;streak=0;w.miss=1;w.shake=.3;shake=Math.max(shake,4);SND.miss();darkPunish();foeCounter();}
+  }else{kk.m++;rankKey(0);lastKeyT=clock;if(!autoTyping){CLEAN=0;pace(-.05);}G.flashKey=clock+.9;padFor='';combo=0;streak=0;w.miss=1;w.shake=.3;shake=Math.max(shake,4);SND.miss();darkPunish();foeCounter();}
   $('combo').textContent=combo;renderPad();
 }
 
@@ -1111,11 +1151,16 @@ const predict=(w,t)=>({x:w.x+w.vx*t,y:w.y+w.vy*t+.5*GRAV*t*t});
    a high word gets a front kick (or a jump kick); otherwise he waits for it to fall into reach (returns null) */
 const hurry=w=>queue.some(j=>j.w!==w)||words.some(v=>v!==w&&v.pos>0);
 /* specials (flying knee, spinning elbow) are kept for finishing or power blows, and preferred for them when the height fits */
+/* signature Bokator strikes: words in a row with no wrong key unlock bigger finishing blows:
+   3 an elbow, 6 a knee, 10 a flying knee, 15 a spinning elbow. Used for the last letter of a word */
+const SIG=[[15,'spinelbow'],[10,'flyknee'],[6,'knee'],[3,'elbow']];
+const sigMove=()=>{for(const [n,k] of SIG)if(CLEAN>=n)return k;return null;};
 function choose(h,fin,rush){if(!REACH)reachTable();if(G.phase==='learn'||G.phase==='learnbreak'){   // lessons: each height has its own moves
     const H=learnHeights(),band=[0,1,2,3,4].reduce((b,i)=>Math.abs(H[i]-h)<Math.abs(H[b]-h)?i:b,0);
     if(band===3)return {k:'flyknee',lift:Math.max(0,h-REACH.flyknee.h)};   /* very high: a flying knee */
     if(band===4)return {k:'flykick',lift:Math.max(0,h-REACH.flykick.h)};   /* super high: the high jump kick */
     const pool=[['lowkick','hammer'],['jab','cross','straight'],['uppercut','elbow','roundhouse']][band];return {k:pool[atkN%pool.length],lift:0};}
+  if(fin&&!G.mode){const sg=sigMove();if(sg){const lift=Math.max(0,h-REACH[sg].h);if(Math.abs(REACH[sg].h-h)<=80||(sg==='flyknee'&&lift<=JUMP_MAX))return {k:sg,lift:sg==='flyknee'?lift:0,sig:1};}}
   const ks=Object.keys(MV).filter(k=>mvOk(k)&&(rush||k!=='kick')&&(fin||!MV[k].special)),ok=ks.filter(k=>Math.abs(REACH[k].h-h)<=60);
   if(ok.length){const sp=fin?ok.filter(k=>MV[k].special):[];if(sp.length&&Math.random()<.6)return {k:sp[atkN%sp.length],lift:0};const st=fin?ok.filter(k=>STRONG.includes(k)):[];const pool=st.length?st:ok;return {k:pool[atkN%pool.length],lift:0};}
   if(h>Math.max(...ks.map(k=>REACH[k].h))){if(!rush&&!fin)return null;   // a finishing blow leaps to a high word instead of waiting for it
@@ -1238,11 +1283,11 @@ function startStrike(){const {w,job}=F.atk;if(!words.includes(w)){nextAttack();r
   let hj=0;if(job.fin&&hjOk()&&PWR>=1&&!w.anchor&&!w.boss){const k='flykick',p=predict(w,windup(MV[k])),base=REACH[k].h-MV[k].air,tot=Math.min(JUMP_MAX+250,Math.max(140,GROUND-p.y-base));c={k,lift:tot-MV[k].air};const sd=sideFor(p.x,k);sx=sd.sx;face=sd.face;hj=1;}   /* power-up: a high jump kick, however high the word is */
   if(!c){if(queue[0]===job&&!job.fin){rangedStrike(job);return;}if(F.mode!=='wait'){F.waitT=0;play('guard',{loop:true,mode:'wait'});}return;}   // too high even for a jump kick: wait under it (briefly)
   if(Math.abs(sx-F.x)>85&&(F.atk.walks||0)<3){F.atk.walks=(F.atk.walks||0)+1;F.momentum=power;F.carry=inertia*.9;const d=Math.abs(sx-F.x);if(d>360)run(clampX(sx),'dash');else if(d<=150)stepTo(clampX(sx),'strike',face);else walkTo(clampX(sx),'strike',face);return;}   // walk into range instead of sliding
-  queue.shift();const a=MV[c.k];atkN++;F.atk.a=a;F.atk.power=power;F.atk.hj=hj;F.atk.inertia=inertia;F.carry=0;if(face!==F.face){F.face=face;burst(F.x,GROUND-6,6,.35);}
+  queue.shift();const a=MV[c.k];atkN++;F.atk.a=a;F.atk.power=power;F.atk.hj=hj;F.atk.sig=c.sig&&!hj;F.atk.inertia=inertia;F.carry=0;if(face!==F.face){F.face=face;burst(F.x,GROUND-6,6,.35);}
   play(a.clip,{mode:'atk',speed:a.speed*(power?1.1:job.fin?.9:1)*hurryRate(),from:a.from,to:a.to});F.limb=a.limb;
   F.mv={x0:F.x,x1:F.x,from:a.from,lift:(c.lift||0)+(a.air||0)};
-  label={txt:(power?({run:'Running ',flip:'Flying ',combo:'Combo '}[power]||''):'')+(hj?'High jump kick':c.jump?'Jump kick':a.name)+(job.fin||power?'!':''),age:0};}
-function contact(){const {w,job,a}=F.atk;if(!words.includes(w))return;SND.hit(!!(F.atk.power||job.fin));
+  label={txt:F.atk.sig?'Signature '+a.name.toLowerCase()+'!':(power?({run:'Running ',flip:'Flying ',combo:'Combo '}[power]||''):'')+(hj?'High jump kick':c.jump?'Jump kick':a.name)+(job.fin||power?'!':''),age:0};}
+function contact(){const {w,job,a}=F.atk;if(!words.includes(w))return;SND.hit(!!(F.atk.power||job.fin));SND.drum(job.fin?2:1);
   const [lx,ly]=limbAt(F.clip,a.limb,meta.clips[F.clip].hits[0]);
   const ux=w.x-w.width/2+(prefixWidth(w,job.unit-1)+prefixWidth(w,job.unit))/2;
   if(Math.hypot(lx-ux,ly-w.y)>170){burst(lx,ly,6,.5);label={txt:'Miss',age:0};queue.unshift(job);return;}   // the word got away: go again
@@ -1257,7 +1302,8 @@ function contact(){const {w,job,a}=F.atk;if(!words.includes(w))return;SND.hit(!!
   else spawnFx('hitSpark',lx,ly+20*FXPX,{flip:F.face<0,palette:F.face<0?KRAMA.red:KRAMA.gold});
   if(power){rings.push({x:lx,y:ly,age:0});burst(lx,ly,Math.round(18+14*(F.atk.inertia||0)),1.2+.4*(F.atk.inertia||0));shake=Math.max(shake,10+6*(F.atk.inertia||0));flash=.1;
     const extra=!job.fin&&queue.findIndex(j=>j.w===w);if(extra!==false&&extra>=0){const j2=queue.splice(extra,1)[0];if(j2.fin){w.lit=w.u.length;slice(w,{vx:420,type:'cross'});return;}job.unit=j2.unit;}}
-  if(job.fin){w.lit=w.u.length;slice(w,{vx:power?420:340,type:'cross'});flash=.1;return;}
+  if(job.fin&&F.atk.sig){const big=a===MV.spinelbow||a===MV.flyknee;spawnFx('critHit',lx,ly+26*FXPX,{flip:F.face<0,palette:KRAMA.gold});rings.push({x:lx,y:ly,age:0});burst(lx,ly,big?40:26,big?1.6:1.2);shake=Math.max(shake,big?18:12);flash=.14;punch(lx,ly,big?.12:.07,big?.35:.18);if(big){slowmo(.35);SND.cheer(.7);}}
+  if(job.fin){w.lit=w.u.length;slice(w,{vx:power||F.atk.sig?420:340,type:'cross'});flash=Math.max(flash,.1);return;}
   const boost=1+(F.atk.inertia||0);w.lit=Math.max(w.lit,job.unit);w.jolt=.3;burst(lx,ly,Math.round(12*boost),.8*boost);cuts.push({x:lx,y:ly,len:power?150:90,ang:(job.unit%2?-1:1)*.7,age:0});
   if(power)cuts.push({x:lx,y:ly,len:150,ang:(job.unit%2?1:-1)*.7,age:-.03});
   w.vy=Math.min(w.vy,-(power?260:150)*boost);w.vx=w.vx*.5+F.face*(30+180*(F.atk.inertia||0));   // the hit pops the word up and carries his momentum into it
@@ -1499,6 +1545,24 @@ function drawSwoosh(s){const tr=swoosh[s];if(tr.length<2)return;const now=tr[tr.
     ctx.fillStyle=`rgba(224,49,59,${.55*life})`;ctx.beginPath();ctx.moveTo(ia.x,ia.y);ctx.lineTo(a.tx,a.ty);ctx.lineTo(b.tx,b.ty);ctx.lineTo(ib.x,ib.y);ctx.closePath();ctx.fill();
     ctx.strokeStyle=`rgba(255,248,240,${.9*life})`;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(a.tx,a.ty);ctx.lineTo(b.tx,b.ty);ctx.stroke();}
   ctx.restore();}
+/* ---------- krama rank. In Bokator the krama colour marks rank: white, green, blue, red, brown, black, and gold for the
+   greatest masters. Here the player is promoted by accuracy and speed over their last 120 keys (gaps over 2.5 s count as 2.5 s,
+   the auto demo's keys are not counted). One step at a time, never demoted; shown on his belt and next to the health bar */
+const RANKS=[{km:'ស',en:'white',c:'#f4efe2'},{km:'បៃតង',en:'green',c:'#2f9a4a',acc:85,cpm:30},{km:'ខៀវ',en:'blue',c:'#2a62c8',acc:88,cpm:50},
+  {km:'ក្រហម',en:'red',c:'#d0283a',acc:90,cpm:70},{km:'ត្នោត',en:'brown',c:'#7a4a22',acc:92,cpm:90},{km:'ខ្មៅ',en:'black',c:'#18141c',acc:94,cpm:120},{km:'មាស',en:'gold',c:'#e8b23a',acc:96,cpm:150}];
+let RANK=Math.max(0,Math.min(RANKS.length-1,+store.get('bk_rank')||0));const RK=[];
+function rankKey(ok){if(autoTyping)return;const t=performance.now()/1000;RK.push({ok,t});if(RK.length>120)RK.shift();if(RK.length>=40&&RK.length%10===0)rankCheck();}
+function rankStats(){if(RK.length<40)return null;let good=0,span=0;for(let i=0;i<RK.length;i++){if(RK[i].ok)good++;if(i)span+=Math.min(2.5,RK[i].t-RK[i-1].t);}
+  return {acc:100*good/RK.length,cpm:60*good/Math.max(1,span)};}
+function rankCheck(){const st=rankStats();if(!st||RANK>=RANKS.length-1)return;const nx=RANKS[RANK+1];
+  if(st.acc>=nx.acc&&st.cpm>=nx.cpm){RANK++;store.set('bk_rank',RANK);banner={txt:'ក្រមា'+nx.km,sub:'ឡើងថ្នាក់ · '+nx.en+' krama',age:0};SND.cheer(1.2);SND.destroy(4);flash=.15;rings.push({x:F.x,y:GROUND-200,age:0});}}
+/* his belt in the rank's colour, tied at the waist with two tails flying behind */
+function drawBelt(clip,fr){const c=meta.clips[clip];if(!c.pts||!c.pts[0].Pelvis)return;const [px,py]=limbAt(clip,'Pelvis',fr),r=RANKS[RANK];
+  const y=py-14,f=F.face;ctx.save();ctx.fillStyle=r.c;ctx.strokeStyle=RANK===5?'#5a4a6a':'rgba(0,0,0,.45)';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.ellipse(px,y,33,8,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.22)';for(let i=-2;i<=2;i++)ctx.fillRect(px+i*13-3,y-5,6,10);   /* the krama check */
+  const sw=Math.sin(clock*9)*5,bx=px-f*26;ctx.fillStyle=r.c;ctx.beginPath();ctx.moveTo(bx,y-3);ctx.lineTo(bx-f*30,y+30+sw);ctx.lineTo(bx-f*20,y+36+sw);ctx.lineTo(bx+f*4,y+4);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bx,y);ctx.lineTo(bx-f*14,y+40-sw);ctx.lineTo(bx-f*4,y+44-sw);ctx.lineTo(bx+f*6,y+5);ctx.fill();ctx.stroke();ctx.restore();}
 function drawFighter(){const c=meta.clips[F.clip],f0=Math.min(c.frames-1,Math.floor(F.t*fpsOf(F.clip))%(F.clip==='step'?c.frames-1:1e9)),fr=F.rev?c.frames-1-f0:f0,img=sheets[F.clip];
   const sx=(fr%c.cols)*256,sy=Math.floor(fr/c.cols)*256,top=GROUND-236*SC-F.y,left=F.x-128*SC+clipDx(F.clip)*SC;
   const sh=Math.max(.35,1-F.y/400),bg2=LB.g;bg2.fillStyle=`rgba(0,0,0,${.45*sh})`;bg2.beginPath();bg2.ellipse(F.x,GROUND+4,70*sh,12*sh,0,0,7);bg2.fill();
@@ -1508,7 +1572,7 @@ function drawFighter(){const c=meta.clips[F.clip],f0=Math.min(c.frames-1,Math.fl
     ctx.drawImage(tinted(sheets[g.clip],(g.fr%gc.cols)*256,Math.floor(g.fr/gc.cols)*256,'#ff6a3c',.7),0,0,256,256,g.x-128*SC+clipDx(g.clip)*SC,GROUND-236*SC-g.y,256*SC,256*SC);ctx.restore();}
   drawSwoosh('L');
   ctx.save();ctx.translate(F.x,0);ctx.scale(F.face,1);ctx.translate(-F.x,0);FD={img,sx,sy,left,top,face:F.face,x:F.x,ox:camOX,oy:camOY};LF.box=[F.x+camOX-330,top+camOY-60,F.x+camOX+330,GROUND+camOY+30];if(F.hurtT>0&&Math.floor(F.hurtT*30)%2===0)ctx.drawImage(tinted(img,sx,sy,'#e0313b',.6),0,0,256,256,left,top,256*SC,256*SC);else ctx.drawImage(img,sx,sy,256,256,left,top,256*SC,256*SC);ctx.restore();
-  drawSwoosh('R');
+  drawBelt(F.clip,fr);drawSwoosh('R');
   const c0=ctx;ctx=LT.g;const lbl=khLabel(label.txt);if(lbl&&label.age<.9){   /* move names, in Khmer */
 const a=Math.min(1,(0.9-label.age)*3);ctx.save();ctx.globalAlpha=a;ctx.font='700 26px "Kantumruy Pro", sans-serif';ctx.textAlign='center';
     ctx.lineWidth=6;ctx.strokeStyle='rgba(18,15,36,.85)';const ly=Math.max(40,GROUND-420-F.y-label.age*30);ctx.strokeText(lbl,F.x,ly);ctx.fillStyle=C.gold;ctx.fillText(lbl,F.x,ly);ctx.restore();}ctx=c0;}
@@ -1537,8 +1601,8 @@ function drawCut(c){const a=1-c.age/.28;if(a<=0)return;ctx.save();ctx.translate(
 /* ---------- loop ---------- */
 let last=performance.now(),autoT=0,lastDt=0;
 const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
-function tick(now){let dt=Math.min(.05,(now-last)/1000);last=now;lastDt=dt;
-  if(stop>0){stop-=dt;dt=0;}
+function tick(now){let dt=Math.min(.05,(now-last)/1000);last=now;lastDt=dt;if(!PAUSED)impactTick(dt);
+  if(stop>0){stop-=dt;dt=0;}if(slowT>0)dt*=.3;
   const sp=$('slow').checked?.3:1;dt*=sp;if(PAUSED)dt=0;updateFx(dt);   /* paused: the world stands still */
   const c=meta.clips[F.clip];F.t+=dt*F.speed;clock+=dt;const ft=F.t*fpsOf(F.clip);label.age+=dt;
   // movement stays on the ground; only the jump kick lifts him
@@ -1593,7 +1657,7 @@ function tick(now){let dt=Math.min(.05,(now-last)/1000);last=now;lastDt=dt;
   if(autoOn&&D&&D.prompt&&D.promptT<.75)counterDark();
   if(autoOn&&F.idleFor>2.4){autoT-=dt;const w=active();if(w&&autoT<=0&&queue.length<2){autoT=.3;const save=F.idleFor;autoTyping=1;feed(w.u[w.pos]);autoTyping=0;F.idleFor=save;}}
   // thrown words: plain gravity, nothing freezes
-  director(dt);updateFoes(dt);
+  director(dt);updateFoes(dt);SND.tempo(1+Math.min(.3,combo*.015));
   for(const w of words.slice())if(w.doomed&&w.pos>=w.u.length&&!w.anchor&&!w.learn&&!w.col&&w.vy>0&&landIn(w)<.22)lastCut(w);   /* safety net: a typed word never lands */
   for(const w of words){w.shake=Math.max(0,w.shake-dt);w.flashT=Math.max(0,(w.flashT||0)-dt);w.jolt=Math.max(0,(w.jolt||0)-dt);
     if(w.foe){const f=w.foe;w.x=f.x;w.y=GROUND-230*f.kind.sc-(f.y||0);w.vx=0;w.vy=0;w.rot=0;}else if(w.anchor&&D){w.x=D.x;w.y=GROUND-230-(D.y||0);w.vx=0;w.vy=0;w.rot=0;}else if(w.fixed){w.vx=0;w.vy=0;w.rot=0;}else{w.vy+=GRAV*dt;w.x+=w.vx*dt;w.y+=w.vy*dt;w.rot+=w.spin*dt;}if(w.y<42&&w.vy<0){w.y=42;w.vy=0;}if((w.x<60&&w.vx<0)||(w.x>WORLD-60&&w.vx>0))w.vx=-w.vx*.6;}
@@ -1663,6 +1727,7 @@ function tick(now){let dt=Math.min(.05,(now-last)/1000);last=now;lastDt=dt;
       for(let q=0;q<n;q++){const x=bx+40+q*18,y=py+18,f=Math.max(0,Math.min(1,AMMO-q));ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);ctx.fillStyle='rgba(18,15,36,.7)';ctx.fillRect(-5,-5,10,10);
         if(f>0){ctx.globalAlpha=f>=1?1:.45;ctx.fillStyle='#7fe0e8';ctx.fillRect(-5,-5,10,10);}ctx.globalAlpha=1;ctx.strokeStyle='rgba(127,224,232,.8)';ctx.lineWidth=1;ctx.strokeRect(-5,-5,10,10);ctx.restore();}
       ctx.fillStyle='rgba(251,243,230,.75)';ctx.fillText('ចម្ងាយ',bx+40+n*18,py+18);}
+    {const r=RANKS[RANK],x=bx+34,y=by+bh+48;ctx.fillStyle=r.c;ctx.strokeStyle='rgba(251,243,230,.6)';ctx.lineWidth=1;ctx.fillRect(x+6,y-5,26,10);ctx.strokeRect(x+6,y-5,26,10);ctx.fillStyle='rgba(251,243,230,.85)';ctx.font='700 12px "Kantumruy Pro", sans-serif';ctx.textBaseline='middle';ctx.fillText('ក្រមា'+r.km,x+40,y);}
     if(CLEAN>=3){ctx.font='700 14px "Kantumruy Pro", sans-serif';ctx.fillStyle=CLEAN>=10?C.gold:'rgba(251,243,230,.85)';ctx.fillText('ជាប់ '+KD(CLEAN),bx+bw+90,by+bh+26);}   /* clean-word streak */
     if(G.mode==='sent'&&G.sent){ctx.font='700 26px "Kantumruy Pro", sans-serif';ctx.textAlign='center';const done=G.sent.slice(0,G.sentOk||0).join(''),rest=G.sent.join('').slice(done.length);
       const tw=ctx.measureText(G.sent.join('')).width,x0=W/2/HUDK-tw/2;ctx.textAlign='left';ctx.fillStyle='rgba(18,15,36,.6)';ctx.fillRect(x0-16,86,tw+32,40);ctx.fillStyle=C.gold;ctx.fillText(done,x0,106);ctx.fillStyle=C.white;ctx.fillText(rest,x0+ctx.measureText(done).width,106);}   /* the sentence, typed part in gold */
@@ -1704,6 +1769,7 @@ $('kbmode').addEventListener('click',()=>setKbm(KBM==='phone'?'own':'phone'));
 /* pause: a tap on the game (on a phone) or Esc pauses; opening the settings pauses too. The pause menu offers resume,
    replay (the same level, lesson or training mode from its start), the lesson list, and the settings */
 let PAUSED=false,pauseAt=0;
+$('fightm').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||performance.now()-pauseAt<450)return;closeFight(b.dataset.a==='weak');});
 function setPaused(on){PAUSED=on;if(on)pauseAt=performance.now();$('pausebtn').textContent=on?'▶':'⏸';document.body.classList.toggle('paused',on);if(on){showPause('menu');nat.blur();}else{$('pausem').hidden=true;if(KBM==='phone')nat.focus();}}
 function showPause(view){const m=$('pausem');m.hidden=false;m.querySelector('.pmenu').hidden=view!=='menu';m.querySelector('.plist').hidden=view!=='list';if(view==='list')fillLessons();}
 function replay(){hp=HP_MAX;koT=0;const v=G.mode?'m'+G.mode:G.phase==='learn'||G.phase==='learnbreak'?(G.lesson?'s'+G.lesson:'r'+(G.row||0)):(G.phase==='boss'?'b':'l')+level;go(v);}
@@ -1734,7 +1800,7 @@ function buildSheet(){const sh=document.createElement('div');sh.id='msheet';sh.c
   const opts=[...$('jump').options].filter(o=>o.value),grp=(t,en,f)=>{const L=opts.filter(o=>f(o.value));return L.length?`<section><h3>${t}<small>${en}</small></h3><div class="chips">${L.map(o=>`<button type="button" class="ms-chip" data-go="${o.value}">${goName(o.value)}</button>`).join('')}</div></section>`:'';};
   const seg=(id,t,en,lab)=>`<section><h3>${t}<small>${en}</small></h3><div class="seg" data-for="${id}">${[...$(id).options].map(o=>`<button type="button" data-v="${o.value}">${lab[o.value]||o.text}</button>`).join('')}</div></section>`;
   const sw=(id,t,en)=>`<label class="sw"><span>${t}<small>${en}</small></span><button type="button" role="switch" data-for="${id}"></button></label>`;
-  sh.innerHTML=`<div class="grab"></div><div class="mhead"><h2>ការកំណត់ <small class="ver">v70</small></h2><button type="button" class="mclose" aria-label="Close">✕</button></div><div class="mbody">
+  sh.innerHTML=`<div class="grab"></div><div class="mhead"><h2>ការកំណត់ <small class="ver">v71</small></h2><button type="button" class="mclose" aria-label="Close">✕</button></div><div class="mbody">
     ${grp('ហ្វឹកហាត់','Training',v=>v[0]==='m')}${grp('កម្រិត និងមេទ័ព','Levels and bosses',v=>v[0]==='l'||v[0]==='b')}<section><h3>មេរៀន<small>Lessons</small></h3><ul class="mlist">${opts.filter(o=>/^[sr]/.test(o.value)).map(o=>`<li><button type="button" data-go="${o.value}">${goName(o.value)}</button></li>`).join('')}</ul></section>
     ${seg('dev','ក្ដារចុច','Keyboard',{mac:'Mac',windows:'PC',ios:'iPhone',android:'Android'})}
     ${seg('pxs','រូបភាព','Look',{1:'រលោង',4:'ភីកសែល',6:'ក្រាស់',8:'៨ប៊ីត'})}
