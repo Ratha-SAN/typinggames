@@ -657,7 +657,7 @@ const waveSize=()=>5+level+2*(G.wave-1);   // level 1: 6, 8, 10 texts
 function director(dt){if(PIL.length)pillarUpdate(dt);if(G.mode&&G.phase==='drill'){drill(dt);return;}
   if(G.phase==='break'){G.breakT-=dt;if(G.breakT<=0){G.phase='wave';G.left=waveSize();spawnT=.3;}return;}
   if(G.phase==='wave'){if(G.left>0&&!words.length&&!balls.length)spawnT=Math.min(spawnT,0);   // nothing left on screen: the next one comes at once
-    spawnT-=dt;if(spawnT<=0&&G.left>0){if(spawnWord())G.left--;spawnT=(1.5+Math.random())*(1-.06*(level-1))/.7/PACE;/* 30% fewer throws; faster or slower with the player's pace */}
+    spawnT-=dt;if(spawnT<=0&&G.left>0){if((foesOn()&&Math.random()<.5&&spawnFoe())||spawnWord())G.left--;spawnT=(1.5+Math.random())*(1-.06*(level-1))/.7/PACE;/* 30% fewer throws; faster or slower with the player's pace */}
     if(G.left===0&&!words.length&&!balls.length){
       if(G.wave<3){G.wave++;G.phase='break';G.breakT=1.8;{const wk=weakUnits(4);banner={txt:'ជុំ '+KD(G.wave),sub:wk.length?'ហាត់បន្ថែម៖ '+wk.map(show).join(' '):'កម្រិត '+KD(level),age:0};}SND.destroy(3);}
       else{G.phase='boss';startBoss();}}
@@ -896,6 +896,46 @@ function updateDark(dt){if(!D)return;D.t+=dt;const dist=D.x-F.x,ad=Math.abs(dist
         if(hp<=0){koT=2;play('hit',{mode:'ko',speed:1});}}}
     if(D.t>(D.endAt||.55)){if(D.chain){D.chain=0;D.mode='vanish';D.vT=0;spawnFx('darkExp',D.x,GROUND+4,{scale:.35,palette:RAD});SND.whoosh(.5);return;}
       D.mode='walk';D.atkT=2.2+Math.random()*1.2;D.clip='guard';D.spd=null;}}}
+/* ---------- rivals: fighters who walk in carrying a word on a banner over their heads. Each correct letter is a blow that
+   knocks him back; the last letter knocks him down. A wrong key, or waiting too long, lets him strike back.
+   They use the hero's own frames, tinted: a red-krama rival, a bandit, and a big Yeak guard */
+const FOES=[];const FOE_KIND=[{n:'rival',km:'គូប្រកួត',tint:'#24060e',a:.8,sc:1,glow:'#e0313b',flag:'#e0313b'},{n:'bandit',km:'ចោរ',tint:'#1a1209',a:.85,sc:1,glow:'#c89a58',flag:'#8a6030'},{n:'yeak',km:'យក្ស',tint:'#071c2e',a:.78,sc:1.2,glow:'#5ab8ff',flag:'#2a8ab8'}];
+const foesOn=()=>!G.mode&&!G.lesson&&G.phase==='wave'&&!!meta;
+function spawnFoe(o={}){if(FOES.filter(f=>f.mode!=='ko').length>=2)return false;
+  const left=o.left!=null?o.left:Math.random()<.3,x=o.x!=null?o.x:left?camX-90:camX+W+90;
+  const kind=FOE_KIND[o.kind!=null?o.kind:Math.floor(Math.random()*Math.min(FOE_KIND.length,level))];
+  const f={x,y:0,face:left?1:-1,clip:'walk',t:Math.random(),mode:'walk',kind,atkT:(5.5+Math.random()*2)/PACE,hurtT:0,alpha:1,rot:0};
+  spawnWord({txt:o.txt||pickText(),x,y:GROUND-230,vx:0,vy:0});const w=words[words.length-1];w.anchor=1;w.foe=f;f.w=w;FOES.push(f);SND.whoosh(.4);return true;}
+function foeStrike(f,quick){const K=['jab','cross','kick','lowkick','elbow','knee'],a=MV[K[Math.floor(Math.random()*K.length)]],c=meta.clips[a.clip];
+  f.mode='strike';f.clip=a.clip;f.from=a.from;f.spd=a.speed*(quick?1.35:1);f.t=0;f.hitAt=(c.hits[0]-a.from)/fpsOf(a.clip)/f.spd;f.endAt=(a.to-a.from)/fpsOf(a.clip)/f.spd;f.dmg=quick?4:8;
+  const dir=Math.sign(f.x-F.x)||1;if(Math.abs(f.x-F.x)>230)f.x=F.x+dir*200;f.face=-dir;SND.whoosh(.35);}
+function foeCounter(){if(!FOES.length)return;   /* a wrong key: the rival you are fighting (or the nearest) strikes back */
+  let f=locked&&locked.foe;if(!f||f.mode==='ko')f=FOES.filter(g=>g.mode!=='ko').sort((a,b)=>Math.abs(a.x-F.x)-Math.abs(b.x-F.x))[0];
+  if(!f||f.mode==='strike'||f.mode==='ko'||Math.abs(f.x-F.x)>420)return;f.hurtT=0;foeStrike(f,true);}
+function foeHit(f,power){if(f.mode==='ko')return;f.x=clampX(f.x+(f.x>F.x?1:-1)*(power?70:38));f.hurtT=power?.4:.26;f.clip='hit';f.t=0;
+  if(f.mode==='strike'){f.mode='guard';f.atkT=Math.max(f.atkT,1.6/PACE);}}   // a blow breaks his own attack
+function foeKO(f,shot){const dir=f.x>=F.x?1:-1;f.mode='ko';f.koT=0;f.hurtT=0;f.vx=dir*Math.min(560,shot&&shot.vx?Math.abs(shot.vx)*1.3:520);f.vy=520;f.y=1;f.clip='hit';f.t=0;f.w=null;
+  spawnFx('critHit',f.x,GROUND-230+26*FXPX,{flip:dir<0,palette:KRAMA.red});SND.boom(2);shake=Math.max(shake,14);rings.push({x:f.x,y:GROUND-230,age:0});G.kos=(G.kos||0)+1;}
+function updateFoes(dt){for(let i=FOES.length-1;i>=0;i--){const f=FOES[i];f.t+=dt;
+  if(f.mode==='ko'){f.koT+=dt;f.x+=f.vx*dt;f.vx*=Math.pow(.08,dt);if(f.y>0){f.vy-=1700*dt;f.y=Math.max(0,f.y+f.vy*dt);f.rot=Math.min(Math.PI/2,f.rot+dt*5.5);if(f.y===0){burst(f.x,GROUND-6,14,.6);SND.boom(1);shake=Math.max(shake,6);}}
+    else f.rot=Math.PI/2;if(f.koT>1.5){f.alpha-=dt*2.2;if(f.alpha<=0)FOES.splice(i,1);}continue;}
+  if(!words.includes(f.w)){FOES.splice(i,1);continue;}   // the round was reset
+  const dist=f.x-F.x,ad=Math.abs(dist);if(f.mode!=='strike')f.face=dist<0?1:-1;
+  if(f.hurtT>0){f.hurtT-=dt;f.clip='hit';if(f.hurtT<=0){f.clip='guard';f.t=0;if(f.mode==='walk')f.mode='guard';}continue;}
+  if(f.mode==='walk'){if(ad>200){f.x-=Math.sign(dist)*Math.min(WALKV*.6*dt,ad-200);f.clip='walk';}else{f.mode='guard';f.clip='guard';f.t=0;}}
+  else if(f.mode==='guard'){f.clip='guard';if(ad>300)f.mode='walk';else if(ad<140)f.x=clampX(f.x+Math.sign(dist||1)*Math.min(WALKV*.5*dt,140-ad));f.atkT-=dt;if(f.atkT<=0&&koT<=0)foeStrike(f,false);}
+  else if(f.mode==='strike'){f.hitAt-=dt;if(f.hitAt<=0&&f.hitAt>-1){f.hitAt=-9;if(Math.abs(f.x-F.x)<250&&koT<=0){hurt(f.dmg,f.x);spawnFx('hitSpark',F.x,GROUND-200+20*FXPX,{flip:f.x>F.x,palette:KRAMA.red});}}
+    if(f.t>f.endAt){f.mode='guard';f.clip='guard';f.t=0;f.spd=null;f.atkT=(4+Math.random()*2.5)/PACE;}}}}
+function drawFoes(){if(!meta||!FOES.length)return;for(const f of FOES){const c=meta.clips[f.clip]||meta.clips.guard,fps=fpsOf(f.clip);
+  const fr=f.mode==='strike'?Math.min(c.frames-1,f.from+Math.floor(f.t*fps*f.spd)):f.clip==='hit'?Math.min(c.frames-1,Math.floor(f.t*fps*1.6)):Math.floor(f.t*fps)%c.frames;
+  const sc=SC*f.kind.sc,sx=(fr%c.cols)*256,sy=Math.floor(fr/c.cols)*256,top=GROUND-236*sc-(f.y||0),left=f.x-128*sc+clipDx(f.clip)*sc;
+  ctx.save();ctx.globalAlpha=Math.max(0,f.alpha);
+  ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(f.x,GROUND+4,70*f.kind.sc,10,0,0,Math.PI*2);ctx.fill();
+  ctx.translate(f.x,GROUND-(f.y||0));ctx.rotate(-f.face*f.rot);ctx.scale(f.face,1);ctx.translate(-f.x,-(GROUND-(f.y||0)));
+  ctx.shadowColor=f.kind.glow;ctx.shadowBlur=f.hurtT>0?30:14;
+  ctx.drawImage(tinted(sheets[f.clip]||sheets.guard,sx,sy,f.hurtT>0?'#ffffff':f.kind.tint,f.hurtT>0?.5:f.kind.a),0,0,256,256,left,top,256*sc,256*sc);ctx.restore();
+  if(f.w&&f.mode!=='ko'){const by=GROUND-236*sc+40,px=f.x-f.face*38;ctx.save();ctx.strokeStyle='#3a2a18';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(px,by+110);ctx.lineTo(px,GROUND-430);ctx.stroke();   // the banner pole
+    ctx.fillStyle=f.kind.flag;ctx.globalAlpha=.85;ctx.beginPath();ctx.moveTo(px,GROUND-430);ctx.lineTo(px-f.face*26,GROUND-418+Math.sin(clock*6+f.x)*4);ctx.lineTo(px,GROUND-406);ctx.fill();ctx.restore();}}}
 function drawDark(){if(!D||!meta)return;const ent=boss&&boss.type==='dark'&&boss.state==='enter'?boss.t:null;
   if(ent!=null){const k=Math.min(1,ent/1),x1=F.x+(D.x-F.x)*k;ctx.save();ctx.fillStyle=`rgba(8,40,14,${.7*(1-Math.max(0,ent-1.6))})`;ctx.beginPath();ctx.moveTo(F.x,GROUND+6);ctx.quadraticCurveTo((F.x+x1)/2,GROUND-6,x1,GROUND+4);ctx.quadraticCurveTo((F.x+x1)/2,GROUND+22,F.x,GROUND+10);ctx.fill();ctx.restore();if(ent<1)return;}
   ctx.save();if(ent!=null)ctx.globalAlpha=Math.min(1,(ent-1)/1.2);else if(D.alpha!=null)ctx.globalAlpha=D.alpha;if(ctx.globalAlpha<=.01){ctx.restore();return;}const c=meta.clips[D.clip]||meta.clips.guard,fps=fpsOf(D.clip),fr=D.spd!=null&&D.from!=null&&D.mode!=='walk'||D.clip==='punch'?Math.min(c.frames-1,(D.from||0)+Math.floor(D.t*fps*(D.spd||1.9))):Math.floor(D.t*fps)%c.frames;
@@ -1028,7 +1068,7 @@ function typeUnit(u){
     SND.key(w.pos,streak>=4);w.flashT=.15;{const ux=w.x-w.width/2+prefixWidth(w,w.pos)-14;burst(ux,w.y,6,.35);}queue.push({w,unit:w.pos,fin,p:streak>=4});if(fin&&!w.anchor&&!w.learn&&landIn(w)<.4){lastCut(w);return;}   /* typed with no time left before it lands: cut it down now */if(fin){w.doomed=true;locked=null;store.set('bk_keys',KS);if(autoTyping){}else if(w.miss){CLEAN=0;pace(-.02);}else{CLEAN++;pace(.03);if(CLEAN%10===0){banner={txt:'ជាប់ '+KD(CLEAN)+'!',sub:'',age:0};AMMO=ammoMax();score+=5;$('score').textContent=score;SND.destroy(4);}}
       if(!w.miss&&!w.anchor){AMMO=Math.min(ammoMax(),AMMO+.5);if(hjOk()&&PWR<1){PWR=Math.min(1,PWR+.25);if(PWR>=1){SND.destroy(2);burst(F.x,GROUND-150-F.y,24,1);}}}}
     if(!['dash','atk','travel','wait','ranged','backstep','hurt','stepm'].includes(F.mode)||(F.mode==='travel'&&F.mv.then!=='strike')||(F.mode==='backstep'&&F.stepThen!=='strike')){releaseNick();nextAttack();}
-  }else{kk.m++;lastKeyT=clock;if(!autoTyping){CLEAN=0;pace(-.05);}G.flashKey=clock+.9;padFor='';combo=0;streak=0;w.miss=1;w.shake=.3;shake=Math.max(shake,4);SND.miss();darkPunish();}
+  }else{kk.m++;lastKeyT=clock;if(!autoTyping){CLEAN=0;pace(-.05);}G.flashKey=clock+.9;padFor='';combo=0;streak=0;w.miss=1;w.shake=.3;shake=Math.max(shake,4);SND.miss();darkPunish();foeCounter();}
   $('combo').textContent=combo;renderPad();
 }
 
@@ -1207,7 +1247,8 @@ function contact(){const {w,job,a}=F.atk;if(!words.includes(w))return;SND.hit(!!
   const ux=w.x-w.width/2+(prefixWidth(w,job.unit-1)+prefixWidth(w,job.unit))/2;
   if(Math.hypot(lx-ux,ly-w.y)>170){burst(lx,ly,6,.5);label={txt:'Miss',age:0};queue.unshift(job);return;}   // the word got away: go again
   w.x+=lx-ux;w.y=ly;   // the blow connects at the striking joint
-  if(w.anchor&&D&&D.mode!=='flying'&&D.mode!=='vanish'){D.x=clampX(D.x+(D.x>F.x?1:-1)*36);D.clip='hit';D.t=0;D.mode='stunned';D.stunT=Math.max(D.stunT||0,.35);spawnFx('hitSpark',D.x,GROUND-230+20*FXPX,{flip:D.x<F.x,palette:RAD});}
+  if(w.foe)foeHit(w.foe,!!F.atk.power);
+  else if(w.anchor&&D&&D.mode!=='flying'&&D.mode!=='vanish'){D.x=clampX(D.x+(D.x>F.x?1:-1)*36);D.clip='hit';D.t=0;D.mode='stunned';D.stunT=Math.max(D.stunT||0,.35);spawnFx('hitSpark',D.x,GROUND-230+20*FXPX,{flip:D.x<F.x,palette:RAD});}
   phyBlast(lx,ly,140,2.2);
   if(F.atk.hj){F.atk.hj=0;PWR=0;phyBlast(lx,ly,420,5);spawnFx('quake',lx,GROUND+4,{scale:1.3});spawnFx('firework',lx,ly,FIRE_KRAMA);SND.destroy(5);shake=Math.max(shake,22);flash=.2;rings.push({x:lx,y:ly,age:0});burst(lx,ly,40,1.6);
     for(const o of words.slice()){if(o===w||o.boss||o.anchor||o.col||o.learn)continue;   /* lesson letters must be typed */if(Math.hypot(o.x-lx,o.y-ly)<380){o.lit=o.u.length;if(locked===o)locked=null;slice(o,{vx:420*(o.x>=lx?1:-1),type:'cross'});}}}   /* the shockwave destroys every word near the kick */
@@ -1272,7 +1313,7 @@ function updateBalls(dt){for(let i=balls.length-1;i>=0;i--){const b=balls[i];b.a
 function drawBall(b){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.rot);ctx.fillStyle='rgba(224,49,59,.85)';ctx.strokeStyle=C.gold;ctx.lineWidth=4;
   ctx.beginPath();ctx.arc(0,0,34,0,7);ctx.fill();ctx.stroke();ctx.strokeStyle='rgba(251,243,230,.5)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,26,-.4,1.2);ctx.stroke();
   ctx.font=FONT_W;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=C.white;ctx.fillText(b.txt,0,4);ctx.restore();}
-function slice(w,shot){const i=words.indexOf(w);if(i<0)return;if(w.boss)bossHit();if(w.sent)G.sentOk=(G.sentOk||0)+1;
+function slice(w,shot){const i=words.indexOf(w);if(i<0)return;if(w.boss)bossHit();if(w.foe)foeKO(w.foe,shot);if(w.sent)G.sentOk=(G.sentOk||0)+1;
   if(w.u.length===1&&!w.learn){words.splice(i,1);launchBall(w,shot);score++;$('score').textContent=score;checkLevel();return;}
   destroyFx(w);words.splice(i,1);
   const ang=-.35+(Math.random()-.5)*.4;
@@ -1552,10 +1593,10 @@ function tick(now){let dt=Math.min(.05,(now-last)/1000);last=now;lastDt=dt;
   if(autoOn&&D&&D.prompt&&D.promptT<.75)counterDark();
   if(autoOn&&F.idleFor>2.4){autoT-=dt;const w=active();if(w&&autoT<=0&&queue.length<2){autoT=.3;const save=F.idleFor;autoTyping=1;feed(w.u[w.pos]);autoTyping=0;F.idleFor=save;}}
   // thrown words: plain gravity, nothing freezes
-  director(dt);
+  director(dt);updateFoes(dt);
   for(const w of words.slice())if(w.doomed&&w.pos>=w.u.length&&!w.anchor&&!w.learn&&!w.col&&w.vy>0&&landIn(w)<.22)lastCut(w);   /* safety net: a typed word never lands */
   for(const w of words){w.shake=Math.max(0,w.shake-dt);w.flashT=Math.max(0,(w.flashT||0)-dt);w.jolt=Math.max(0,(w.jolt||0)-dt);
-    if(w.anchor&&D){w.x=D.x;w.y=GROUND-230-(D.y||0);w.vx=0;w.vy=0;w.rot=0;}else if(w.fixed){w.vx=0;w.vy=0;w.rot=0;}else{w.vy+=GRAV*dt;w.x+=w.vx*dt;w.y+=w.vy*dt;w.rot+=w.spin*dt;}if(w.y<42&&w.vy<0){w.y=42;w.vy=0;}if((w.x<60&&w.vx<0)||(w.x>WORLD-60&&w.vx>0))w.vx=-w.vx*.6;}
+    if(w.foe){const f=w.foe;w.x=f.x;w.y=GROUND-230*f.kind.sc-(f.y||0);w.vx=0;w.vy=0;w.rot=0;}else if(w.anchor&&D){w.x=D.x;w.y=GROUND-230-(D.y||0);w.vx=0;w.vy=0;w.rot=0;}else if(w.fixed){w.vx=0;w.vy=0;w.rot=0;}else{w.vy+=GRAV*dt;w.x+=w.vx*dt;w.y+=w.vy*dt;w.rot+=w.spin*dt;}if(w.y<42&&w.vy<0){w.y=42;w.vy=0;}if((w.x<60&&w.vx<0)||(w.x>WORLD-60&&w.vx>0))w.vx=-w.vx*.6;}
   for(let i=words.length-1;i>=0;i--){const w=words[i];
     if(w.vy>0&&w.y>GROUND+60){words.splice(i,1);explode(w);if(w.sent)G.sentFail=1;pace(-.06);CLEAN=0;combo=0;$('combo').textContent=0;missT=.8;if(locked===w)locked=null;}}
   missT=Math.max(0,missT-dt);
@@ -1595,7 +1636,7 @@ function tick(now){let dt=Math.min(.05,(now-last)/1000);last=now;lastDt=dt;
   if(!camInit){camInit=1;camX=camT;}camX+=(camT-camX)*Math.min(1,dt*3);camOX=Math.round(-camX+shx);camOY=Math.round(shy);
   for(const L of [LB,LF,LX,LT]){L.g.setTransform(1,0,0,1,0,0);L.g.clearRect(0,0,W,H);L.g.globalAlpha=1;L.g.globalCompositeOperation='source-over';}
   drawParallax(LB.g,false,shx,shy);for(const L of [LB,LF,LX,LT])L.g.setTransform(1,0,0,1,camOX,camOY);drawBoss(LB.g);
-  ctx=LF.g;drawDark();drawTrail();drawFighter();
+  ctx=LF.g;drawFoes();drawDark();drawTrail();drawFighter();
   ctx=LX.g;LX.g.save();drawParallax(LX.g,true,shx,shy);LX.g.restore();
   for(const s of shots)drawShot(s);
   for(const h of halves)drawHalf(h);
