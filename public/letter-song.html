@@ -86,6 +86,16 @@ body.playing #play{display:flex}
 .veil .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 #doneStars{font-size:3rem;letter-spacing:.12em;color:var(--seal);line-height:1.2}
 #doneStars i{font-style:normal;color:#cbbfa8}
+#doneStars b{display:inline-block;font-weight:inherit;animation:stampIn .42s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes stampIn{0%{opacity:0;transform:scale(2.6) rotate(-24deg)}60%{opacity:1}100%{transform:none}}
+/* the finished painting shows above the result */
+#done{background:linear-gradient(rgba(243,236,220,0) 0,rgba(243,236,220,.1) 20%,rgba(243,236,220,.9) 42%);justify-content:flex-end;padding-bottom:26px;gap:10px}
+/* letters in a row without a mistake: a red seal stamped at the end of the progress stroke */
+#streak{position:absolute;right:-2px;top:50%;min-width:30px;height:30px;margin-top:-15px;padding:0 5px;display:grid;place-items:center;background:var(--seal);color:var(--paper);font-weight:700;font-size:1rem;line-height:1;border-radius:5px 7px 4px 8px/7px 4px 8px 5px;opacity:0;transform:scale(.4) rotate(-6deg);transition:opacity .2s,transform .2s}
+#streak.on{opacity:1;transform:rotate(-6deg)}
+#streak.pop{animation:stk .3s cubic-bezier(.2,1.5,.4,1)}
+@keyframes stk{0%{transform:scale(1.7) rotate(-14deg)}100%{transform:rotate(-6deg)}}
+@media (prefers-reduced-motion:reduce){#doneStars b,#streak.pop{animation:none}}
 #tapType .big{font-size:3rem;line-height:1}
 
 /* ---------- help sheet ---------- */
@@ -223,7 +233,7 @@ body.songdone #vkb{opacity:.2;pointer-events:none}
   <div class="hud">
    <button class="brush ibtn" type="button" id="backBtn" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
    <span class="lv" id="lvName"></span>
-   <div class="prog"><svg viewBox="0 0 100 14" preserveAspectRatio="none"><path d="M2 8c20-2 70-3 96-1" stroke="#cbbfa8" stroke-width="5" fill="none" stroke-linecap="round"/><path id="progInk" d="M2 8c20-2 70-3 96-1" stroke="#1d1a17" stroke-width="5" fill="none" stroke-linecap="round" pathLength="100" stroke-dasharray="0 200" visibility="hidden"/></svg></div>
+   <div class="prog"><svg viewBox="0 0 100 14" preserveAspectRatio="none"><path d="M2 8c20-2 70-3 96-1" stroke="#cbbfa8" stroke-width="5" fill="none" stroke-linecap="round"/><path id="progInk" d="M2 8c20-2 70-3 96-1" stroke="#1d1a17" stroke-width="5" fill="none" stroke-linecap="round" pathLength="100" stroke-dasharray="0 200" visibility="hidden"/></svg><span id="streak" aria-hidden="true"></span></div>
    <button class="brush ibtn" type="button" id="sndBtn2" aria-label="Sound"></button>
   </div>
   <div id="stage">
@@ -274,6 +284,8 @@ var TX={
  typeIt:["វាយ {c}","Type {c}"],
  tapIt:["ចុច {c}","Tap {c}"],
  great:["ល្អណាស់!","Great!"],
+ great1:["ពូកែណាស់!","Clever!"],
+ great2:["អស្ចារ្យ!","Wonderful!"],
  good:["ល្អ!","Good!"],
  oops:["រក {c}","Find {c}"],
  latin:["ប្ដូរទៅក្ដារចុចខ្មែរ 🌐","Switch to the Khmer keyboard 🌐"],
@@ -304,6 +316,7 @@ var SONGS=[
 ];
 var ALL="កខគឃងចឆជឈញដឋឌឍណតថទធនបផពភមយរលវសហឡអ";
 var WASH=["#e98a7a","#e9b85a","#6fb3a6","#7f95c9"];
+var DEEP=["#b8432f","#a8740f","#2f7a69","#465d9c"]; // the same four colours as strong ink
 function rng(seed){var s=seed>>>0||1;return function(){s^=s<<13;s^=s>>>17;s^=s<<5;return (s>>>0)/4294967296}}
 // a song is a list of notes on beats: first each letter twice in order, then a gentle tune that mostly steps to a neighbour lane
 function makeNotes(i,letters){
@@ -336,6 +349,14 @@ function tick(strong){
 }
 function boop(){var a=audio();if(!a||muted)return;var t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type="sine";o.frequency.setValueAtTime(260,t);o.frequency.exponentialRampToValueAtTime(180,t+.18);
   g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.0001,t+.22);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.25)}
+// the kid voice (shared with InkBow) says each letter as it is typed; loaded when a song starts, never played late
+var vox={},voxNow=null;
+function voxLoad(ch){var a=audio();if(!a||vox[ch])return;var e=vox[ch]={};
+  fetch("voice/letters/km-"+ch.charCodeAt(0).toString(16)+".mp3").then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()})
+   .then(function(b){return a.decodeAudioData(b)}).then(function(b){e.buf=b}).catch(function(){delete vox[ch]})}
+function voice(ch){var a=audio(),e=vox[ch];if(!a||muted||!e||!e.buf)return;var t=a.currentTime;
+  if(voxNow){voxNow.gain.setTargetAtTime(0,t,.02)} // quick typing: the new letter cuts the old one short
+  var s=a.createBufferSource(),g=a.createGain();g.gain.value=.95;s.buffer=e.buf;s.connect(g).connect(a.destination);s.start();voxNow=g}
 function fanfare(){[0,4,7,12,16].forEach(function(s,i){setTimeout(function(){pluck(s,.2,1.2)},i*120)})}
 
 // ---------- layout: fit the visible area above the phone keyboard ----------
@@ -363,6 +384,7 @@ var mode=store("kidsMode");if(mode!=="tap"&&mode!=="kb"&&mode!=="vk")mode=IOS?"v
 function md(){return desk&&mode==="vk"?"kb":mode}
 var waitOn=store("kidsWait")!=="off";
 var fx=[]; // ink splats and words
+var calmQ=window.matchMedia?matchMedia("(prefers-reduced-motion:reduce)"):null,CALM=!!(calmQ&&calmQ.matches); // no flying ink
 var lastT=0,raf=0;
 
 function resize(){
@@ -395,16 +417,21 @@ function brushLine(x1,y1,x2,y2,w,seed,alpha){
   }
   ctx.restore();
 }
-function blob(x,y,r,seed,fill){
-  ctx.beginPath();var K=14;
-  for(var i=0;i<=K;i++){var a=i/K*Math.PI*2,rr=r*(1+(wobble(seed,i%K)-.5)*.16);var px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;i?ctx.lineTo(px,py):ctx.moveTo(px,py)}
-  ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+// a closed ink shape through K wobbling points, joined by curves
+function inkPath(x,y,r,seed,K,rough){
+  var P=[],i;for(i=0;i<K;i++){var a=i/K*Math.PI*2,rr=r*(1+(wobble(seed,i)-.5)*rough);P.push([x+Math.cos(a)*rr,y+Math.sin(a)*rr])}
+  ctx.beginPath();for(i=0;i<K;i++){var p=P[i],q=P[(i+1)%K],mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;
+    if(!i){var o=P[K-1];ctx.moveTo((o[0]+p[0])/2,(o[1]+p[1])/2)}ctx.quadraticCurveTo(p[0],p[1],mx,my)}
+  ctx.closePath();
 }
-function ring(x,y,r,seed,w,col){
-  ctx.save();ctx.strokeStyle=col||"#1d1a17";ctx.lineWidth=w;ctx.lineCap="round";ctx.beginPath();
-  var K=18,start=wobble(seed,1)*Math.PI*2;
-  for(var i=0;i<=K+1;i++){var a=start+i/K*Math.PI*2,rr=r*(1+(wobble(seed,i%K+5)-.5)*.1);var px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;i?ctx.lineTo(px,py):ctx.moveTo(px,py)}
-  ctx.stroke();ctx.restore();
+function blob(x,y,r,seed,fill){inkPath(x,y,r,seed,12,.15);ctx.fillStyle=fill;ctx.fill()}
+function ring(x,y,r,seed,w,col){ctx.save();inkPath(x,y,r,seed,12,.08);ctx.strokeStyle=col||"#1d1a17";ctx.lineWidth=w;ctx.stroke();ctx.restore()}
+// a circle in one brush stroke: loaded and thick where the brush lands, dry and thin where it lifts (for sprites only)
+function enso(x,y,r,seed,w,col){
+  ctx.save();ctx.strokeStyle=col;ctx.lineCap="round";var N=64,a0=-2.2+wobble(seed,1)*.8,px,py;
+  for(var i=0;i<=N;i++){var u=i/N,a=a0+u*(Math.PI*2+.18),rr=r*(1+Math.sin(a*2+seed)*.022+(u-.5)*.05),nx=x+Math.cos(a)*rr,ny=y+Math.sin(a)*rr;
+    if(i){ctx.lineWidth=w*(1.12-.5*u);ctx.globalAlpha=1-.12*u;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(nx,ny);ctx.stroke()}px=nx;py=ny}
+  ctx.restore();
 }
 // Safari is slow at canvas text, so every letter and word is drawn once into a small sprite and then stamped
 var spr={};
@@ -412,6 +439,16 @@ function sprite(key,w,h,paint){var c=spr[key];if(c)return c;c=document.createEle
   var main=ctx;ctx=c.getContext("2d");ctx.setTransform(DPR,0,0,DPR,0,0);paint(w,h);ctx=main;return spr[key]=c}
 function stamp(c,x,y,sc){var w=c.w*(sc||1),h=c.h*(sc||1);ctx.drawImage(c,x-w/2,y-h/2,w,h)}
 function noteSprite(g,n){var S=g.r*2.4;return sprite("n"+n.seed+n.ch,S,S,function(){blob(S/2+2,S/2+3,g.r,n.seed+1,"rgba(29,26,23,.18)");blob(S/2,S/2,g.r,n.seed,"#1d1a17");glyph(n.ch,S/2,S/2,g.r*1.15,"#f3ecdc")})}
+// a splash of ink: a blot with uneven arms (three shapes per lane colour)
+function splashSprite(g,lane,v){var S=g.r*4.4;return sprite("s"+lane+v,S,S,function(){var c=S/2,K=30,P=[],i,sd=v*31+lane+1;
+  // most of the edge stays round; a few drops run out far, at uneven angles, each ending in a bead
+  for(i=0;i<K;i++){var a=(i+(wobble(sd,i+60)-.5)*.8)/K*Math.PI*2,rr=g.r*(i%2?.95:1.08+Math.pow(wobble(sd,i),4)*1.0);
+    if(rr>g.r*1.35){ctx.fillStyle=DEEP[lane%4];ctx.beginPath();ctx.arc(c+Math.cos(a)*rr*1.05,c+Math.sin(a)*rr*1.05,g.r*(.06+wobble(sd,i+9)*.09),0,7);ctx.fill()}P.push([c+Math.cos(a)*rr,c+Math.sin(a)*rr])}
+  ctx.beginPath();for(i=0;i<K;i++){var p=P[i],q=P[(i+1)%K],o=P[(i+K-1)%K];if(!i)ctx.moveTo((o[0]+p[0])/2,(o[1]+p[1])/2);ctx.quadraticCurveTo(p[0],p[1],(p[0]+q[0])/2,(p[1]+q[1])/2)}
+  ctx.closePath();ctx.fillStyle=DEEP[lane%4];ctx.fill()})}
+// watercolour soaking into the paper round a hit
+function bloomSprite(g,lane){var S=g.r*7;return sprite("b"+lane,S,S,function(){var d=ctx.createRadialGradient(S/2,S/2,0,S/2,S/2,S/2);
+  d.addColorStop(0,WASH[lane%4]);d.addColorStop(.55,WASH[lane%4]);d.addColorStop(1,"rgba(243,236,220,0)");ctx.globalAlpha=.8;inkPath(S/2,S/2,S*.47,lane+3,16,.16);ctx.fillStyle=d;ctx.fill()})}
 // a line of text, stamped with its baseline at y like fillText
 // (fit: keep the whole line on screen)
 // (tag: drawn on a small paper label, so it reads cleanly even across a falling note)
@@ -427,14 +464,60 @@ function words(text,font,col,x,y,fit,tag){var key="w"+font+col+text+(tag?"t":"")
 if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener("loadingdone",function(){spr={}});
 function glyph(ch,x,y,size,col){ctx.fillStyle=col;ctx.font="600 "+Math.round(size)+'px "Noto Serif Khmer",serif';ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(ch,x,y+size*.06)}
 
+// ---------- the painting: every letter typed adds to the picture behind the song ----------
+function hillFar(x){return H*.17+Math.sin(x/W*5.2+1)*H*.045+Math.sin(x/W*13)*H*.018}
+function hillNear(x){return H*.27+Math.sin(x/W*7.5+3)*H*.03+Math.sin(x/W*3.1)*H*.02}
+function ridge(f,deep,rgb,al){
+  var d=ctx.createLinearGradient(0,H*.1,0,H*(.27+deep));d.addColorStop(0,"rgba("+rgb+","+al+")");d.addColorStop(.45,"rgba("+rgb+","+al*.75+")");d.addColorStop(1,"rgba("+rgb+",0)");
+  ctx.beginPath();ctx.moveTo(0,H*.5);for(var i=0;i<=40;i++)ctx.lineTo(W*i/40,f(W*i/40));ctx.lineTo(W,H*.5);ctx.closePath();ctx.fillStyle=d;ctx.fill();
+}
+// a sugar palm: a straight thin trunk and a round fan of leaves
+function palm(x,base,h,seed){
+  brushLine(x,base,x+h*.03,base-h*.72,Math.max(2,h*.035),seed,.7);ctx.save();ctx.lineCap="round";var cx=x+h*.03,cy=base-h*.76;
+  for(var i=0;i<26;i++){var a=i/26*Math.PI*2+wobble(seed,i)*.2,l=h*(.17+wobble(seed,i+40)*.09);
+    ctx.strokeStyle=i%3?"rgba(47,122,105,.8)":"rgba(29,26,23,.65)";ctx.lineWidth=h*.02;ctx.beginPath();ctx.moveTo(cx,cy);ctx.quadraticCurveTo(cx+Math.cos(a)*l*.6,cy+Math.sin(a)*l*.6-h*.02,cx+Math.cos(a)*l,cy+Math.sin(a)*l+h*.02);ctx.stroke()}
+  ctx.restore();
+}
+function tower(x,base,w,h){ // a temple tower: a lotus bud in stepped tiers
+  ctx.moveTo(x-w/2,base);ctx.lineTo(x-w/2,base-h*.3);
+  for(var i=0;i<6;i++){var u=i/6,hw=w/2*Math.sqrt(1-u*u*.96);ctx.lineTo(x-hw,base-h*(.3+u*.6));ctx.lineTo(x-hw*.9,base-h*(.3+(u+.1)*.6))}
+  ctx.lineTo(x,base-h);
+  for(i=5;i>=0;i--){u=i/6;hw=w/2*Math.sqrt(1-u*u*.96);ctx.lineTo(x+hw*.9,base-h*(.3+(u+.1)*.6));ctx.lineTo(x+hw,base-h*(.3+u*.6))}
+  ctx.lineTo(x+w/2,base);ctx.closePath();
+}
+// back to front; the number is the order in which a song paints them
+var ART=[
+ [6,function(){var r=Math.min(W*.09,H*.09),x=W*.8,y=H*.115,d=ctx.createRadialGradient(x,y,r,x,y,r*2.6);d.addColorStop(0,"rgba(233,138,122,.45)");d.addColorStop(1,"rgba(233,138,122,0)");
+   ctx.fillStyle=d;ctx.fillRect(x-r*3,y-r*3,r*6,r*6);blob(x,y,r,21,"rgba(190,48,40,.88)")}],
+ [0,function(){ridge(hillFar,.17,"96,122,184",.62)}],
+ [3,function(){var b=H*.285,h=Math.min(H*.2,W*.3),x=W/2;ctx.fillStyle="rgba(74,58,48,.66)";ctx.beginPath(); // one path, so nothing doubles up where parts overlap
+   tower(x-h*.78,b,h*.2,h*.56);tower(x+h*.78,b,h*.2,h*.56);tower(x-h*.4,b,h*.23,h*.74);tower(x+h*.4,b,h*.23,h*.74);tower(x,b,h*.29,h);
+   ctx.rect(x-h*1.05,b-h*.17,h*2.1,h*.17);ctx.rect(x-h*1.2,b-h*.07,h*2.4,h*.1);ctx.fill()}],
+ [4,function(){ridge(hillNear,.15,"70,140,118",.6)}],
+ [1,function(){ctx.save();ctx.globalAlpha=.55;var d=ctx.createLinearGradient(0,H*.3,0,H*.46);d.addColorStop(0,"rgba(233,184,90,0)");d.addColorStop(.4,"rgba(233,184,90,.85)");d.addColorStop(1,"rgba(233,184,90,0)");ctx.fillStyle=d;ctx.fillRect(0,H*.3,W,H*.16);ctx.restore()}],
+ [2,function(){palm(W*.075,H*.4,H*.27,5);palm(W*.17,H*.36,H*.17,6)}],
+ [5,function(){palm(W*.93,H*.4,H*.24,8);palm(W*.85,H*.37,H*.15,9)}],
+ [7,function(){ctx.save();ctx.strokeStyle="rgba(29,26,23,.8)";ctx.lineCap="round";ctx.lineWidth=2;[[.2,.07,1],[.27,.045,.8],[.31,.09,.7],[.14,.11,.65],[.38,.06,.55]].forEach(function(b){
+   var x=W*b[0],y=H*b[1],z=9*b[2];ctx.beginPath();ctx.moveTo(x-z,y-z*.35);ctx.quadraticCurveTo(x-z*.4,y-z*.8,x,y);ctx.quadraticCurveTo(x+z*.4,y-z*.8,x+z,y-z*.35);ctx.stroke()});ctx.restore()}]
+];
+var art=null,artOld=null,artNext=null,artN=0,artKey="",artT=0;
+function paintArt(n){var c=document.createElement("canvas");c.width=cv.width;c.height=Math.ceil(cv.height*.5);if(!n)return c;
+  var main=ctx;ctx=c.getContext("2d");ctx.setTransform(DPR,0,0,DPR,0,0);ART.forEach(function(a){if(a[0]<n)a[1]()});ctx=main;return c}
+function drawArt(now){
+  var hits=0;G.notes.forEach(function(n){if(n.hit)hits++});var want=Math.min(ART.length,Math.floor(hits/G.notes.length*ART.length+.001)),k=bgKey;
+  if(!art||k!==artKey){art=paintArt(want);artOld=artNext=null;artKey=k;artN=want}
+  else if(want!==artN){if(want>artN)chime();artOld=art;art=want===artN+1&&artNext||paintArt(want);artNext=null;artN=want;artT=now}
+  else if(!artOld&&!artNext&&artN<ART.length&&!fx.length)artNext=paintArt(artN+1); // painted ahead in a quiet moment, so a hit never waits for it
+  var p=artOld?Math.min(1,(now-artT)/900):1,h=art.height/DPR;p=p*p*(3-2*p);
+  ctx.save();if(p<1){ctx.globalAlpha=1-p;ctx.drawImage(artOld,0,0,W,h)}else artOld=null;ctx.globalAlpha=p;ctx.drawImage(art,0,0,W,h);ctx.restore();
+}
+function chime(){[12,16,19].forEach(function(n,i){setTimeout(function(){pluck(n,.07,1.4)},120+i*70)})}
+
 // ---------- draw ----------
 // the still parts (hills, lane washes, lane edges, brush line, paper grain) are painted once into a cached canvas
 function paintBg(g){
-  // ink-wash hills at the top, faded
-  ctx.save();ctx.globalAlpha=.10;ctx.fillStyle="#1d1a17";ctx.beginPath();ctx.moveTo(0,H*.22);
-  for(var x=0;x<=W;x+=W/12)ctx.lineTo(x,H*.16+Math.sin(x*.012+1)*H*.05+Math.sin(x*.031)*H*.02);
-  ctx.lineTo(W,0);ctx.lineTo(0,0);ctx.closePath();ctx.fill();ctx.globalAlpha=.06;ctx.beginPath();ctx.moveTo(0,H*.3);
-  for(x=0;x<=W;x+=W/10)ctx.lineTo(x,H*.25+Math.sin(x*.02+3)*H*.04);ctx.lineTo(W,0);ctx.lineTo(0,0);ctx.closePath();ctx.fill();ctx.restore();
+  // two ink ridges, dark at the crest and fading down into mist
+  ridge(hillFar,.17,"29,26,23",.26);ridge(hillNear,.15,"29,26,23",.24);
   // watercolour washes down each lane
   for(var l=0;l<g.N;l++){
     var xt=laneX(g,l,0),xb=laneX(g,l,g.hitY),wt=g.laneW*.25,wb=g.laneW*.46;
@@ -451,23 +534,28 @@ function draw(){
   if(!G||W<1)return;var g=geo(),now=performance.now(),k=W+"x"+H+"x"+DPR+"x"+g.N;
   if(k!==bgKey){bgKey=k;spr={};bg=bg||document.createElement("canvas");bg.width=cv.width;bg.height=cv.height;
     var main=ctx;ctx=bg.getContext("2d");ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);paintBg(g);ctx=main}
-  ctx.clearRect(0,0,W,H);ctx.drawImage(bg,0,0,W,H);
+  ctx.clearRect(0,0,W,H);ctx.drawImage(bg,0,0,W,H);drawArt(now);
+  if(!spr.warm){spr.warm=1;G.letters.forEach(function(c,l){bloomSprite(g,l);for(var v=0;v<3;v++)splashSprite(g,l,v)})} // ready before the first hit
+  drawFx(g,now,true);
   // targets: an ink circle with the lane's letter, pulsing when it is the one to press
   var front=frontNote();
   for(var l=0;l<g.N;l++){
     var tx=laneX(g,l,g.hitY),pulse=front&&front.lane===l&&G.frozen?1+Math.sin(now/180)*.06:1;
+    // the circle takes the blow: it gives way and springs back
+    var bt=(now-(G.bump[l]||-1e9))/1000;if(bt<.6&&!CALM)pulse*=1+.26*Math.exp(-bt*8)*Math.cos(bt*24);
     var on=front&&front.lane===l&&G.frozen,TS=g.r*2.5;
     stamp(sprite("t"+l+(on?1:0)+G.letters[l],TS,TS,function(){var c=TS/2,R=g.r*1.08;
-      blob(c,c,R,500+l,"rgba(243,236,220,.92)");ring(c,c,R,700+l,on?4:2.6,on?"#b3262e":"#1d1a17");
+      blob(c,c,R,500+l,"rgba(243,236,220,.92)");enso(c,c,R,700+l,on?5:3.6,on?"#b3262e":"#1d1a17");
       glyph(G.letters[l],c,c,g.r*1.05,on?"rgba(179,38,46,.85)":"rgba(29,26,23,.28)")}),tx,g.hitY,pulse);
   }
   // notes
   for(var i=0;i<G.notes.length;i++){var n=G.notes[i];
-    if(n.hit){var pa=(now-n.hitAt)/180;if(pa>=1||!n.hitAt)continue; // a hit note swells and fades out quickly
+    if(n.hit){var pa=(now-n.hitAt)/110;if(pa>=1||!n.hitAt)continue; // a hit note swells and fades out quickly
       ctx.save();ctx.globalAlpha=1-pa;stamp(noteSprite(g,n),n.hx,n.hy,n.hs*(1+pa*.45));ctx.restore();continue}
     var y=noteY(g,n);if(y<-g.r*2||y>H+g.r*2)continue;
     var s=scaleAt(g,y),xx=laneX(g,n.lane,y),rr=g.r*s;
     if(n===front&&G.frozen){y=g.hitY+Math.sin(now/140)*3;xx+=n.shake?Math.sin(now/25)*n.shake:0}
+    if(n.early&&!CALM){ctx.save();ctx.globalAlpha=.5;stamp(noteSprite(g,n),laneX(g,n.lane,y-rr*1.1),y-rr*1.1,s*.82);ctx.globalAlpha=.22;stamp(noteSprite(g,n),laneX(g,n.lane,y-rr*2),y-rr*2,s*.66);ctx.restore()} // rushing in
     ctx.save();if(n.miss)ctx.globalAlpha=Math.max(0,1-(G.t-n.time)/0.8);
     stamp(noteSprite(g,n),xx,y,s);ctx.restore();
   }
@@ -478,15 +566,31 @@ function draw(){
     var ht=T(md()==="tap"?"tapIt":"typeIt",{c:front.ch}),kn=desk&&md()==="kb"?keyName(front.ch):"";if(kn)ht+=" · "+kn;
     words(ht,hf,"#1d1a17",hx,hy,true,true);
     brushLine(hx,hy+10,hx,g.hitY-g.r*1.35,3,7,.8);brushLine(hx-7,g.hitY-g.r*1.55,hx,g.hitY-g.r*1.3,3,8,.8);brushLine(hx+7,g.hitY-g.r*1.55,hx,g.hitY-g.r*1.3,3,9,.8);ctx.restore()}
-  // splats and words
-  for(i=fx.length-1;i>=0;i--){var f=fx[i],age=(now-f.t0)/1000;if(age>f.life){fx.splice(i,1);continue}
-    ctx.save();ctx.globalAlpha=1-age/f.life;
-    if(f.kind==="dot"){blob(f.x+f.vx*age,f.y+f.vy*age+160*age*age,f.r*(1-age/f.life*.4),f.seed,f.col)}
-    else if(f.kind==="seal"){ring(f.x,f.y,g.r*(1.3+age*1.2),f.seed,4,"#b3262e")}
-    else words(f.text,'700 '+Math.round(f.size)+'px "UI Latin","Noto Serif Khmer",sans-serif',f.col,f.x,f.y-age*40);
+  drawFx(g,now,false);
+}
+// hit effects: under = soaking into the paper, behind the circles and notes; the rest flies on top
+function drawFx(g,now,under){
+  for(var i=fx.length-1;i>=0;i--){var f=fx[i],age=(now-f.t0)/1000;if(age<0)continue;if(age>f.life){fx.splice(i,1);continue}
+    if((f.kind==="bloom"||f.kind==="splash")!==under)continue;
+    var u=age/f.life,out=1-Math.pow(1-u,3);ctx.save();ctx.globalAlpha=1-u;
+    if(f.kind==="bloom"){ctx.globalAlpha=.75*(1-u);stamp(bloomSprite(g,f.lane),f.x,f.y,.35+.65*out)}
+    else if(f.kind==="splash"){ctx.globalAlpha=.9*(1-u*u);ctx.translate(f.x,f.y);ctx.rotate(f.rot);stamp(splashSprite(g,f.lane,f.v),0,0,.45+.75*(1-Math.pow(1-u,5)))}
+    else if(f.kind==="dot"){var d=(1-Math.exp(-5*age))/5;blob(f.x+f.vx*d,f.y+f.vy*d+230*age*age,f.r*(1-u*.5),f.seed,f.col)}
+    else if(f.kind==="seal")ring(f.x,f.y,g.r*(1.1+out*1.5),f.seed,5*(1-u)+.5,f.col);
+    else if(f.kind==="trail"){ // an ink stroke whipped from the key up to the circle
+      var h=Math.min(1,age/.09),t0=Math.max(0,(age-.07)/(f.life-.07)),mx=(f.x0+f.x)/2+(f.x0-f.x)*.35,my=(f.y0+f.y)/2,px,py;ctx.globalAlpha=.85;ctx.strokeStyle=f.col;ctx.lineCap="round";
+      for(var j=0;j<=12;j++){var q=t0+(h-t0)*j/12,a=(1-q)*(1-q),b=2*q*(1-q),c=q*q,nx=a*f.x0+b*mx+c*f.x,ny=a*f.y0+b*my+c*f.y;
+        if(j&&h>t0){ctx.lineWidth=1+7*j/12;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(nx,ny);ctx.stroke()}px=nx;py=ny}}
+    else if(f.kind==="petal"){ctx.globalAlpha=Math.min(1,(1-u)*2.5)*.85;ctx.translate(f.x+Math.sin(age*2.2+f.seed)*22,f.y+f.vy*age);ctx.rotate(f.seed+age*f.spin);ctx.scale(1,.35+.65*Math.abs(Math.sin(age*2+f.seed)));
+      ctx.fillStyle=f.col;ctx.beginPath();ctx.moveTo(0,-f.r);ctx.quadraticCurveTo(f.r*1.1,0,0,f.r);ctx.quadraticCurveTo(-f.r*1.1,0,0,-f.r);ctx.fill()}
+    else{ // words and the typed letter: pop in with a little overshoot, hold, then lift away
+      var z=age<.2?1+1.9*Math.pow(age/.2-1,3)+1*Math.pow(age/.2-1,2):1;if(CALM)z=1;z=Math.max(.3,z);ctx.globalAlpha=u<.55?1:(1-u)/.45;
+      ctx.translate(f.x,f.y-(CALM?0:34*out));ctx.scale(z,z);words(f.text,'700 '+Math.round(f.size)+'px "UI Latin","Noto Serif Khmer",sans-serif',f.col,0,f.size*.3)}
     ctx.restore()}
 }
 
+// the note to type next: the first one not hit, missed or already typed and on its way
+function nextNote(){if(!G)return null;for(var i=0;i<G.notes.length;i++){var n=G.notes[i];if(!n.hit&&!n.miss&&!n.early)return n}return null}
 function frontNote(){if(!G)return null;for(var i=0;i<G.notes.length;i++){var n=G.notes[i];if(!n.hit&&!n.miss)return n}return null}
 
 // ---------- loop ----------
@@ -501,12 +605,17 @@ function fpsTick(ts){if(fpsLast)fpsWorst=Math.max(fpsWorst,ts-fpsLast);fpsLast=t
 function loop(ts){
   raf=requestAnimationFrame(loop);if(fpsBox)fpsTick(ts);var dt=Math.min(.05,(ts-(lastT||ts))/1000);lastT=ts;cues();
   if(!G||G.paused||G.over){draw();return}
-  var front=frontNote();
-  if(G.wait&&front&&front.time<=G.t){G.frozen=true;G.t=front.time;G.frozenFor+=dt}
-  else{G.frozen=false;G.frozenFor=0;var before=G.t;G.t+=dt;
-    var b0=Math.floor((before-G.lead)/G.spb),b1=Math.floor((G.t-G.lead)/G.spb);if(b1>b0&&G.t>G.lead-G.spb*4&&!G.ending)tick(b1%4===0)}
-  var win=hitWin();if(!G.wait)G.notes.forEach(function(n){if(!n.hit&&!n.miss&&G.t-n.time>win){n.miss=true;G.misses++}});
-  if(!frontNote()&&!G.ending){G.ending=true;setTimeout(finish,900)}
+  var front=frontNote(),win=hitWin();
+  if(G.wait&&front&&!front.early&&front.time<=G.t){G.frozen=true;G.t=front.time;G.frozenFor+=dt;G.run=0}
+  else{G.frozen=false;G.frozenFor=0;var before=G.t,sp=1;
+    if(G.wait){G.run=Math.min(1,G.run+dt/.16);sp=.3+.7*G.run; // the song breathes in again after a wait
+      // typed ahead: the song hurries, so that note is on its circle within about a fifth of a second
+      if(front&&front.early)sp=1+Math.max(0,front.time-G.t)/.07}
+    G.t+=dt*sp;if(front&&front.early&&G.t>front.time)G.t=front.time;
+    var b0=Math.floor((before-G.lead)/G.spb),b1=Math.floor((G.t-G.lead)/G.spb);if(b1>b0&&sp<2&&G.t>G.lead-G.spb*4&&!G.ending)tick(b1%4===0)
+    if(front&&front.early&&front.time-G.t<=win*.3)land(front)}
+  if(!G.wait)G.notes.forEach(function(n){if(!n.hit&&!n.miss&&G.t-n.time>win){n.miss=true;G.misses++;setStreak(0)}});
+  if(!frontNote()&&!G.ending){G.ending=true;var g0=G;setTimeout(function(){if(G===g0)finish()},1100)}
   G.notes.forEach(function(n){if(n.shake)n.shake=Math.max(0,n.shake-dt*30)});
   var done=G.notes.filter(function(n){return n.hit||n.miss}).length;if(done===G.shown)return draw();G.shown=done;var pi=$("progInk");pi.setAttribute("stroke-dasharray",(100*done/G.notes.length)+" 200");pi.setAttribute("visibility",done?"visible":"hidden");
   draw();
@@ -520,25 +629,46 @@ function press(ch){
   if(!G||G.over||G.paused)return;
   if(/^[\x20-\x7e]$/.test(ch)){if(ch!==" ")say(T("latin"),"#b3262e",22);return}
   if(ALL.indexOf(ch)<0)return;
-  var g=geo(),best=null,bd=1e9;
-  G.notes.forEach(function(n){if(n.hit||n.miss||n.ch!==ch)return;var d=Math.abs(n.time-G.t);if(d<bd){bd=d;best=n}});
-  var front=frontNote(),win=hitWin();
-  if(G.wait&&best!==front)best=null;
-  if(best&&bd>win)return; // the right letter, but its note is not on the circle yet: no hit, and no telling-off
+  var g=geo(),win=hitWin(),next=nextNote(),best=null,bd=1e9,now=performance.now();
+  if(!next)return;
+  // small fingers bounce: a second tap of the letter just typed is not a mistake
+  if(ch===G.lastCh&&now-G.lastAt<260&&next.ch!==ch)return;
+  if(G.wait){if(next.ch===ch)best=next}
+  else G.notes.forEach(function(n){if(n.hit||n.miss||n.early||n.ch!==ch)return;var d=Math.abs(n.time-G.t);if(d<bd){bd=d;best=n}});
   if(best){
-    // the note bursts where it is now (an early hit no longer jumps down to the line first)
-    var hy=G.frozen&&best===front?g.hitY:Math.max(-g.r,Math.min(H,noteY(g,best))),hs=scaleAt(g,hy);
-    best.hit=true;best.hitAt=performance.now();best.hx=laneX(g,best.lane,hy);best.hy=hy;best.hs=hs;
-    var first=best.wrong===0,great=G.wait?first:bd<win/3;if(first)G.firstTry++;
-    pluck(SCALE[best.lane%SCALE.length]+(best.lane>=4?12:0),.24,1);
-    var x=best.hx;splat(x,hy,great);say(T(great?"great":"good"),great?"#b3262e":"#1d1a17",great?26:22,x,hy-g.r*1.8);
+    var ahead=best.time-G.t;
+    if(G.wait?noteY(g,best)<-g.r:ahead>win+.25)return; // the right letter, but its note is still far away: no hit, and no telling-off
+    G.lastCh=ch;G.lastAt=now;
+    // the answer to the key comes at once: the note's sound, the letter's name and a stroke of ink; the burst follows when the note lands
+    var st=G.streak+(best.wrong?0:1);pluck(SCALE[best.lane%SCALE.length],.17,1);if(st>=5)pluck(SCALE[best.lane%SCALE.length]+7,.06,1);if(st>=10)pluck(SCALE[best.lane%SCALE.length]+12,.05,1.3);
+    voice(ch);trail(g,best);
+    if(best===frontNote()&&(G.wait?ahead<=win*.3:Math.abs(ahead)<=win))land(best);else best.early=true;
   }else{
-    boop();if(front){front.wrong++;front.shake=8;if(G.wait||Math.abs(front.time-G.t)<1.2)say(T("oops",{c:front.ch}),"#1d1a17",22,laneX(g,front.lane,g.hitY),g.hitY-g.r*1.9)}
+    boop();setStreak(0);next.wrong++;next.shake=8;if(G.wait||Math.abs(next.time-G.t)<1.2)say(T("oops",{c:next.ch}),"#1d1a17",22,laneX(g,next.lane,g.hitY),g.hitY-g.r*1.9)
   }
 }
-function splat(x,y,great){var now=performance.now();
-  for(var i=0;i<(great?14:8);i++){var a=Math.random()*Math.PI*2,sp=60+Math.random()*180;fx.push({kind:"dot",x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-90,r:2+Math.random()*5,seed:Math.random()*1e4,col:i%5===0&&great?"#b3262e":"#1d1a17",t0:now,life:.7})}
-  if(great)fx.push({kind:"seal",x:x,y:y,seed:Math.random()*1e4,t0:now,life:.5})}
+// the note meets its circle: burst, letter, colour
+function land(n){
+  var g=geo(),now=performance.now(),off=Math.abs(n.time-G.t),win=hitWin(),hy=Math.max(-g.r,Math.min(H,noteY(g,n)));if(G.frozen||n.early)hy=g.hitY;
+  n.hit=true;n.hitAt=now;n.hx=laneX(g,n.lane,hy);n.hy=hy;n.hs=scaleAt(g,hy);G.bump[n.lane]=now;
+  var first=n.wrong===0,great=G.wait?first:off<win/3;if(first){G.firstTry++;setStreak(G.streak+1)}
+  splat(n.hx,hy,n.lane,great);
+  fx=fx.filter(function(f){return f.kind!=="word"});
+  fx.push({kind:"letter",text:n.ch,col:DEEP[n.lane%4],size:g.r*1.75,x:n.hx,y:hy-g.r*1.7,t0:now,life:.62});
+  // praise is kept for every fifth letter in a row, so it stays worth something
+  if(first&&G.streak%5===0){say(T(["great","great1","great2"][(G.streak/5-1)%3]),"#b3262e",Math.min(44,W*.1),W/2,g.hitY*.52);petals(CALM?0:10)}
+}
+function setStreak(n){if(!G)return;var el=$("streak");G.streak=n;if(n<3){el.classList.remove("on","pop");return}
+  el.textContent=kmNum(n);el.classList.remove("pop");void el.offsetWidth;el.classList.add("on","pop")}
+function trail(g,n){if(CALM||!document.body.classList.contains(desk?"desk":"vkmode"))return;var m=keyOf(n.ch),el=m&&kels(m[0])[0];if(!el)return;
+  var k=el.getBoundingClientRect(),c=cv.getBoundingClientRect();if(!k.width)return;
+  fx.push({kind:"trail",x0:k.left+k.width/2-c.left,y0:H+6,x:laneX(g,n.lane,g.hitY),y:g.hitY,col:DEEP[n.lane%4],t0:performance.now(),life:.3})}
+function petals(n){var now=performance.now();for(var i=0;i<n;i++)fx.push({kind:"petal",x:Math.random()*W,y:-12,vy:H*(.22+Math.random()*.2),r:5+Math.random()*5,spin:1+Math.random()*2,seed:Math.random()*6,col:["#e98a7a","#f0b8a8","#e9b85a"][i%3],t0:now+Math.random()*700,life:3})}
+function splat(x,y,lane,great){var now=performance.now(),r=geo().r;
+  fx.push({kind:"bloom",x:x,y:y,lane:lane,t0:now,life:1.1});if(CALM)return;
+  fx.push({kind:"splash",x:x,y:y,lane:lane,v:Math.floor(Math.random()*3),rot:Math.random()*6.28,t0:now,life:.42});
+  for(var i=0;i<(great?16:9);i++){var a=Math.random()*Math.PI*2,sp=250+Math.random()*480;fx.push({kind:"dot",x:x+Math.cos(a)*r*.8,y:y+Math.sin(a)*r*.8,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-180,r:1.6+Math.random()*4.6,seed:Math.random()*1e4,col:i%3?DEEP[lane%4]:"#1d1a17",t0:now,life:.5+Math.random()*.3})}
+  if(great)fx.push({kind:"seal",x:x,y:y,seed:lane+40,col:DEEP[lane%4],t0:now,life:.45})}
 function say(text,col,size,x,y){var g=G&&W?geo():null;fx=fx.filter(function(f){return f.kind!=="word"});fx.push({kind:"word",text:text,col:col,size:size,x:x||W/2,y:y||(g?g.hitY-g.r*3.2:H/2),t0:performance.now(),life:1.1})}
 
 var kin=$("kin"),composing=false,prev="",cut="",cutAt=0,held="";
@@ -624,7 +754,7 @@ function flash(c){Array.prototype.forEach.call(kels(c),function(el){el.classList
   clearTimeout(el.hitT);el.hitT=setTimeout(function(){el.classList.remove("hit")},230)})}
 // teaching cues: washes on this song's keys, a red seal ring on the next key (and Shift); touched only when the target changes
 function cues(){
-  if(!desk&&md()!=="vk")return;var f=G&&!G.over?frontNote():null,key=G?plat+G.letters.join("")+"|"+(f?f.ch:""):"";
+  if(!desk&&md()!=="vk")return;var f=G&&!G.over?nextNote():null,key=G?plat+G.letters.join("")+"|"+(f?f.ch:""):"";
   if(key===cueKey)return;cueKey=key;
   Array.prototype.forEach.call(vkeys.querySelectorAll(".k"),function(el){el.classList.remove("tgt","need");var w=el.querySelector(".w");if(w)w.style.background=""});
   if(!G)return;var cols={};
@@ -659,7 +789,8 @@ function start(i){
   var spb=60/sg.bpm,notes=makeNotes(i,letters),lead=2.4;
   notes.forEach(function(n){n.time=lead+n.beat*spb});
   G={i:i,letters:letters,notes:notes,spb:spb,lead:lead,t:0,travel:Math.max(2.2,3.4-i*.08),wait:waitOn,frozen:false,frozenFor:0,
-     paused:false,over:false,ending:false,misses:0,firstTry:0};
+     paused:false,over:false,ending:false,misses:0,firstTry:0,streak:0,run:1,bump:[],lastCh:"",lastAt:0};
+  art=null;setStreak(0);letters.forEach(voxLoad);
   fx=[];spr={};document.body.classList.add("playing");document.body.classList.remove("songdone");$("done").classList.remove("on");$("tapType").classList.remove("on");
   $("lvName").textContent=letters.join(" ");$("progInk").setAttribute("stroke-dasharray","0 200");$("progInk").setAttribute("visibility","hidden");
   if(md()==="kb")focusKb();else kin.blur();
@@ -670,7 +801,8 @@ function pickMix(){var R=rng(Date.now()),pool=ALL.split(""),out=[];while(out.len
 function finish(){
   if(!G||G.over)return;G.over=true;document.body.classList.add("songdone");var m=G.notes.length,n=G.wait?G.firstTry:G.notes.filter(function(x){return x.hit}).length;
   var pct=n/m,st=pct>=.9?3:pct>=.7?2:1,k="kids_"+(G.i+1);if(st>(+store(k)||0))store(k,String(st));
-  $("doneStars").innerHTML="★".repeat(st)+"<i>"+"★".repeat(3-st)+"</i>";
+  $("doneStars").innerHTML=[0,1,2].map(function(i){return i<st?'<b style="animation-delay:'+(.25+i*.22)+'s">★</b>':"<i>★</i>"}).join("");
+  if(!CALM){petals(st*9);for(var q=0;q<st;q++)setTimeout(function(){tick(true)},330+q*220)}setStreak(0);
   $("doneText").textContent=T("doneText",{n:kmNum(n),m:kmNum(m)});$("nextBtn").hidden=G.i>=SONGS.length-1;
   $("done").classList.add("on");fanfare();kin.blur();renderSongs();
 }
@@ -710,8 +842,8 @@ $("helpBtn").onclick=openHelp;$("helpLink").onclick=openHelp;$("helpClose").oncl
 $("help").addEventListener("click",function(e){if(e.target===this)this.close()});
 
 setPressed();sndLabel();applyLang();fit();
-window.__kids={state:function(){return G&&{i:G.i,letters:G.letters,t:G.t,frozen:G.frozen,over:G.over,paused:G.paused,firstTry:G.firstTry,
-  notes:G.notes.map(function(n){return{ch:n.ch,lane:n.lane,time:n.time,hit:n.hit,miss:n.miss,wrong:n.wrong}})}},press:press,start:start,hitPos:function(l){var g=geo();return{x:laneX(g,l,g.hitY),y:g.hitY}}};
+window.__kids={state:function(){return G&&{i:G.i,letters:G.letters,t:G.t,frozen:G.frozen,over:G.over,paused:G.paused,firstTry:G.firstTry,streak:G.streak,art:artN,
+  notes:G.notes.map(function(n){return{ch:n.ch,lane:n.lane,time:n.time,hit:n.hit,miss:n.miss,wrong:n.wrong,early:!!n.early}})}},press:press,start:start,hitPos:function(l){var g=geo();return{x:laneX(g,l,g.hitY),y:g.hitY}}};
 })();
 </script>
 </body>
