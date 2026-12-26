@@ -123,6 +123,14 @@ body.vkmode:not(.desk) .k[data-c=ShiftLeft] b,body.vkmode:not(.desk) .k[data-c=B
 #kpop::before{content:"";position:absolute;inset:0;border:solid var(--ink);border-width:1.4px 2.6px 3px 1.4px;border-top-color:rgba(29,26,23,.5);border-left-color:rgba(29,26,23,.5);border-radius:12px 15px 11px 16px/14px 11px 16px 12px;background:var(--paper);z-index:-1}
 #kpop.on{display:block}
 body.desk #modeVk{display:none}
+/* the key to press needs Shift: its Shift letter waits in the corner, in seal red, until ⇧ is on */
+body.vkmode:not(.desk) #vkb:not(.sh) .k.need u{display:block;position:absolute;top:2px;left:3px;font-size:.72rem;color:var(--seal)}
+/* a song is over: the keyboard steps back */
+#vkb{transition:opacity .4s}
+body.songdone #vkb{opacity:.2;pointer-events:none}
+/* the 123 / ⚙ / ☺ / space / done keys only shape the keyboard: a tap gives a small "not this one" wiggle */
+.k.nope{animation:nope .28s ease-in-out}
+@keyframes nope{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
 .vbar{display:flex;gap:6px;justify-content:flex-end}
 .vbar .chip{font-size:.8rem;padding:5px 13px}
 .vrow{display:flex;gap:5px;margin-top:5px}
@@ -406,9 +414,14 @@ function stamp(c,x,y,sc){var w=c.w*(sc||1),h=c.h*(sc||1);ctx.drawImage(c,x-w/2,y
 function noteSprite(g,n){var S=g.r*2.4;return sprite("n"+n.seed+n.ch,S,S,function(){blob(S/2+2,S/2+3,g.r,n.seed+1,"rgba(29,26,23,.18)");blob(S/2,S/2,g.r,n.seed,"#1d1a17");glyph(n.ch,S/2,S/2,g.r*1.15,"#f3ecdc")})}
 // a line of text, stamped with its baseline at y like fillText
 // (fit: keep the whole line on screen)
-function words(text,font,col,x,y,fit){var key="w"+font+col+text,c=spr[key];
-  if(!c){ctx.font=font;var tw=Math.ceil(ctx.measureText(text).width)+12,th=Math.ceil(parseFloat(font.split(" ")[1])*2);
-    c=sprite(key,tw,th,function(){ctx.font=font;ctx.fillStyle=col;ctx.textAlign="center";ctx.textBaseline="alphabetic";ctx.fillText(text,tw/2,th*.68)})}
+// (tag: drawn on a small paper label, so it reads cleanly even across a falling note)
+function words(text,font,col,x,y,fit,tag){var key="w"+font+col+text+(tag?"t":""),c=spr[key];
+  if(!c){ctx.font=font;var fs=parseFloat(font.split(" ")[1]),tw=Math.ceil(ctx.measureText(text).width+fs*.6)+12,th=Math.ceil(fs*2.1);
+    // a soft rice-paper halo round the letters keeps a word readable where it crosses a black note
+    c=sprite(key,tw,th,function(){ctx.font=font;ctx.textAlign="center";ctx.textBaseline="alphabetic";ctx.lineJoin="round";
+      if(tag){ctx.save();ctx.fillStyle="rgba(243,236,220,.96)";ctx.strokeStyle="rgba(29,26,23,.55)";ctx.lineWidth=1.5;ctx.beginPath();
+        if(ctx.roundRect)ctx.roundRect(3,th*.12,tw-6,th*.76,th*.3);else ctx.rect(3,th*.12,tw-6,th*.76);ctx.fill();ctx.stroke();ctx.restore()}
+      ctx.strokeStyle="rgba(243,236,220,.92)";ctx.lineWidth=fs*.32;ctx.strokeText(text,tw/2,th*.68);ctx.fillStyle=col;ctx.fillText(text,tw/2,th*.68)})}
   if(fit)x=Math.max(c.w/2,Math.min(W-c.w/2,x));ctx.drawImage(c,x-c.w/2,y-c.h*.68,c.w,c.h)}
 // a sprite drawn before the Khmer font arrived would keep the fallback glyph: redraw them all once fonts load
 if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener("loadingdone",function(){spr={}});
@@ -459,10 +472,11 @@ function draw(){
     stamp(noteSprite(g,n),xx,y,s);ctx.restore();
   }
   // hint over the waiting note
-  if(front&&G.frozen&&G.frozenFor>0.9){var hx=laneX(g,front.lane,g.hitY),hy=g.hitY-g.r*2.6;
+  var talking=fx.some(function(f){return f.kind==="word"&&(now-f.t0)/1000<f.life});
+  if(front&&G.frozen&&G.frozenFor>0.9&&!talking){var hx=laneX(g,front.lane,g.hitY),hy=g.hitY-g.r*2.6;
     ctx.save();ctx.globalAlpha=Math.min(1,(G.frozenFor-.9)*2);var hf='600 '+Math.round(g.r*.62)+'px "UI Latin","Noto Serif Khmer",sans-serif';
     var ht=T(md()==="tap"?"tapIt":"typeIt",{c:front.ch}),kn=desk&&md()==="kb"?keyName(front.ch):"";if(kn)ht+=" · "+kn;
-    words(ht,hf,"#1d1a17",hx,hy,true);
+    words(ht,hf,"#1d1a17",hx,hy,true,true);
     brushLine(hx,hy+10,hx,g.hitY-g.r*1.35,3,7,.8);brushLine(hx-7,g.hitY-g.r*1.55,hx,g.hitY-g.r*1.3,3,8,.8);brushLine(hx+7,g.hitY-g.r*1.55,hx,g.hitY-g.r*1.3,3,9,.8);ctx.restore()}
   // splats and words
   for(i=fx.length-1;i>=0;i--){var f=fx[i],age=(now-f.t0)/1000;if(age>f.life){fx.splice(i,1);continue}
@@ -612,12 +626,13 @@ function flash(c){Array.prototype.forEach.call(kels(c),function(el){el.classList
 function cues(){
   if(!desk&&md()!=="vk")return;var f=G&&!G.over?frontNote():null,key=G?plat+G.letters.join("")+"|"+(f?f.ch:""):"";
   if(key===cueKey)return;cueKey=key;
-  Array.prototype.forEach.call(vkeys.querySelectorAll(".k"),function(el){el.classList.remove("tgt");var w=el.querySelector(".w");if(w)w.style.background=""});
+  Array.prototype.forEach.call(vkeys.querySelectorAll(".k"),function(el){el.classList.remove("tgt","need");var w=el.querySelector(".w");if(w)w.style.background=""});
   if(!G)return;var cols={};
   G.letters.forEach(function(c,l){var m=keyOf(c);if(m)(cols[m[0]]=cols[m[0]]||[]).push(WASH[l%4])});
   Object.keys(cols).forEach(function(c){var a=cols[c];Array.prototype.forEach.call(kels(c),function(el){el.querySelector(".w").style.background=a.length>1?"linear-gradient(90deg,"+a[0]+" 50%,"+a[1]+" 50%)":a[0]})});
   var m=f&&keyOf(f.ch);if(!m)return;
   (m[1]?[m[0],"ShiftLeft","ShiftRight"]:[m[0]]).forEach(function(c){Array.prototype.forEach.call(kels(c),function(el){el.classList.add("tgt")})});
+  if(m[1])Array.prototype.forEach.call(kels(m[0]),function(el){el.classList.add("need")}); // shows the Shift letter on the key
 }
 // mousedown + preventDefault keeps the hidden textarea focused, so the game does not pause;
 // touchstart (one per finger) answers at once on phones, with no click delay and no focus change
@@ -627,7 +642,8 @@ function vkey(t){
   var el=t&&t.closest&&t.closest(".k");if(!el)return;var c=el.getAttribute("data-c"),k=lay()[c];
   audio();flash(c);if(G&&!G.over&&document.activeElement!==kin)focusKb();
   if(c==="ShiftLeft"||c==="ShiftRight"){setLatch(!latch);return}
-  if(!k)return;var ch=k[latch?1:0];if(!desk)pop(el,kfmt(ch));setLatch(false);if(ch&&/[\u1780-\u17ff]/.test(ch))press(ch);
+  if(!k){if(!desk){el.classList.remove("nope");void el.offsetWidth;el.classList.add("nope")}return} // not a letter key
+  var ch=k[latch?1:0];if(!desk)pop(el,kfmt(ch));setLatch(false);if(ch&&/[\u1780-\u17ff]/.test(ch))press(ch);
 }
 var popT=0;
 function pop(el,txt){var p=$("kpop"),r=el.getBoundingClientRect();if(!txt)return;p.textContent=txt;p.classList.add("on");
@@ -644,7 +660,7 @@ function start(i){
   notes.forEach(function(n){n.time=lead+n.beat*spb});
   G={i:i,letters:letters,notes:notes,spb:spb,lead:lead,t:0,travel:Math.max(2.2,3.4-i*.08),wait:waitOn,frozen:false,frozenFor:0,
      paused:false,over:false,ending:false,misses:0,firstTry:0};
-  fx=[];spr={};document.body.classList.add("playing");$("done").classList.remove("on");$("tapType").classList.remove("on");
+  fx=[];spr={};document.body.classList.add("playing");document.body.classList.remove("songdone");$("done").classList.remove("on");$("tapType").classList.remove("on");
   $("lvName").textContent=letters.join(" ");$("progInk").setAttribute("stroke-dasharray","0 200");$("progInk").setAttribute("visibility","hidden");
   if(md()==="kb")focusKb();else kin.blur();
   requestAnimationFrame(function(){fit();say(T("ready"),"#1d1a17",30,W/2,H*.42)});
@@ -652,13 +668,13 @@ function start(i){
 }
 function pickMix(){var R=rng(Date.now()),pool=ALL.split(""),out=[];while(out.length<4){var c=pool.splice(Math.floor(R()*pool.length),1)[0];out.push(c)}return out}
 function finish(){
-  if(!G||G.over)return;G.over=true;var m=G.notes.length,n=G.wait?G.firstTry:G.notes.filter(function(x){return x.hit}).length;
+  if(!G||G.over)return;G.over=true;document.body.classList.add("songdone");var m=G.notes.length,n=G.wait?G.firstTry:G.notes.filter(function(x){return x.hit}).length;
   var pct=n/m,st=pct>=.9?3:pct>=.7?2:1,k="kids_"+(G.i+1);if(st>(+store(k)||0))store(k,String(st));
   $("doneStars").innerHTML="★".repeat(st)+"<i>"+"★".repeat(3-st)+"</i>";
   $("doneText").textContent=T("doneText",{n:kmNum(n),m:kmNum(m)});$("nextBtn").hidden=G.i>=SONGS.length-1;
   $("done").classList.add("on");fanfare();kin.blur();renderSongs();
 }
-function goHome(){if(G)G.over=true;G=null;cues();kin.blur();document.body.classList.remove("playing");cancelAnimationFrame(raf);raf=0;renderSongs();fit()}
+function goHome(){if(G)G.over=true;G=null;document.body.classList.remove("songdone");cues();kin.blur();document.body.classList.remove("playing");cancelAnimationFrame(raf);raf=0;renderSongs();fit()}
 $("backBtn").onclick=goHome;$("homeBtn").onclick=goHome;
 $("againBtn").onclick=function(){start(G.i)};
 $("nextBtn").onclick=function(){start(Math.min(SONGS.length-1,G.i+1))};
