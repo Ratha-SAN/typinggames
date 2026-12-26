@@ -1,0 +1,27 @@
+# Runs the Letter Song browser test on every pull request that touches the game, so a fixed bug (keys swallowed when
+# typed early, letters counted twice by phone keyboards, a finished song ending the next one) cannot come back unnoticed.
+name: Letter Song tests
+on:
+  pull_request:
+    paths:
+      - 'public/letter-song.html'
+      - 'public/nida-layouts.js'
+      - 'public/voice/letters/km-*'
+      - 'tests/letter-song.test.js'
+      - '.github/workflows/letter-song-tests.yml'
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-24.04 # Playwright 1.57 has no Chromium build for ubuntu-latest (26.04) yet
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium
+        run: |
+          npm install -g playwright@1.57.0
+          npx -y playwright@1.57.0 install --with-deps chromium
+      - name: Keyboards, typing ahead, rules, painting
+        run: node tests/letter-song.test.js
