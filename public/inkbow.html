@@ -462,6 +462,9 @@ a.chip{display:inline-flex;align-items:center;color:var(--panel-text);text-decor
 #gmenu button:hover,#gmenu button:focus-visible{background:rgba(31,58,147,.12)}
 .game #gcv{display:block}
 .game .scroll,.game .strike{visibility:hidden}
+/* the typing box stays focusable in a game (a hidden one cannot take focus, and then a computer's English keys, Backspace and a
+   phone's own keyboard type nothing); it is only see-through */
+.game #ta{visibility:visible;opacity:0;pointer-events:none}
 .game .count,.game #shareBtn,.game .clip,.drill .clip{display:none}
 .gameonly{display:none}
 .game .gameonly{display:grid}
@@ -1335,9 +1338,9 @@ scroll.addEventListener('scroll',()=>{if(!scrollHand&&scrollWant!=null&&Math.abs
 addEventListener('scroll',()=>{if((scrollX||scrollY)&&!(window.visualViewport&&visualViewport.scale>1.02))scrollTo(0,0)});
 ta.addEventListener('keydown',()=>{scrollHand=false});
 ta.addEventListener('beforeinput',e=>{if(D){if(/^(delete|history)/.test(e.inputType||''))e.preventDefault();return}if(S.noErase&&/^(delete|history)/.test(e.inputType||'')){e.preventDefault();toast('No erasing is on. Keep going.')}});
-ta.addEventListener('input',e=>{const t=e.inputType||'';if(e.data)lastIn=e.data;
+ta.addEventListener('input',e=>{const t=e.inputType||'';if(e.data)lastIn=e.data;if(G){gameInput(e);return}
   onChange(/insertLineBreak|insertParagraph/.test(t)?'return':/^delete/.test(t)?'back':e.data===' '?'space':'key')});
-document.addEventListener('selectionchange',()=>{if(document.activeElement===ta){follow(true);suggest()}});
+document.addEventListener('selectionchange',()=>{if(document.activeElement===ta&&!G){follow(true);suggest()}});
 scroll.addEventListener('click',e=>{if(e.target!==ta)focusTa()});
 function focusTa(){if(document.activeElement!==ta)ta.focus({preventScroll:true})}
 
@@ -1615,6 +1618,7 @@ addEventListener('keydown',e=>{
   if(e.key==='Escape'){closePanel();pages.hidden=true;if(!learnEl.hidden)learnEl.hidden=true;else if(D)exitDrill(true);focusTa();return}
   const tgt=e.target,inField=tgt!==ta&&/^(INPUT|SELECT|TEXTAREA)$/.test(tgt.tagName);
   if(inField)return;
+  if(e.repeat&&(G||D)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();return} /* holding a key down is one press, not a run of mistakes */
   if(e.key==='Tab'&&tgt===ta){e.preventDefault();insert('\t','space');return}
   /* in a game or drill the typed text never reaches the page, so strike the pressed key's own head here (on the page, the strike comes with the letter) */
   if((G||D)&&pages.hidden&&barEl[e.code]&&!e.ctrlKey&&!e.metaKey){whipEl(barEl[e.code]);if(fullKb())keyPop(barEl[e.code])}
@@ -2292,11 +2296,11 @@ function startGame(opts){
   G.cx=G.cv.getContext('2d');G.mode=gameOpts.mode;G.prevLang=prevLang;
   {const r=gameOpts.resume;if(r){G.level=r.level||1;G.score=r.score||0;G.lives=r.lives||5;G.autoN=r.autoN||0;gameOpts=Object.assign({},gameOpts,{resume:null})}}
   if(les){G.les=les;G.lesWords=lessonWords(les);if(kidLetters())new Set(les.one?G.lesWords:G.lesWords.join('')).forEach(c=>voxLetter(c,1));G.kOk=0;G.kBad=0;G.lesT0=performance.now()}
-  device.classList.add('game');device.classList.toggle('nokeys',!S.osk);shift=0;mode='abc';moreOn=false;ta.value='';buildKb();paintBars();
+  device.classList.add('game');taGame(true);device.classList.toggle('nokeys',!S.osk);shift=0;mode='abc';moreOn=false;ta.value='';buildKb();paintBars();
   gameSize();nextWave();if(les){G.bannerTxt=les.t[0];G.bannerSub=les.t[1]}else{G.bannerTxt='កម្រិត '+KD(G.level);G.bannerSub=SET_EN[G.th.set]+' · '+TIME_EN[G.th.time]}G.raf=requestAnimationFrame(gameTick);focusTa();gameHint();renderTools();setTimeout(()=>vox('start',1,true),350);
 }
 function exitGame(){
-  if(!G)return;gSave();{const ch=$('autochip');if(ch)ch.hidden=true}cancelAnimationFrame(G.raf);if(G.prevLang&&G.prevLang!==S.lang)S.lang=G.prevLang;G=null;device.classList.remove('game','nokeys');
+  if(!G)return;gSave();{const ch=$('autochip');if(ch)ch.hidden=true}cancelAnimationFrame(G.raf);if(G.prevLang&&G.prevLang!==S.lang)S.lang=G.prevLang;G=null;gComp='';taGame(false);device.classList.remove('game','nokeys');
   $('fan').querySelectorAll('.slug.hint').forEach(e=>e.classList.remove('hint'));
   ta.value=doc().text;ta.setSelectionRange(ta.value.length,ta.value.length);
   mode='abc';shift=0;buildKb();paintBars();layout();lastN=count();autoShift();focusTa();renderTools();
@@ -2364,14 +2368,31 @@ function gameHurt(l){ /* a letter of shrapnel hits the archer */
   if(g.hurtCool<=0){g.floats.push({x:g.ax,y:g.gy-g.s*4.6,t:0,txt:'អូយ!',big:1});g.hurtCool=.6;gsound('hurt');haptic('heavy')}
 }
 function gameTarget(){const g=G;if(!g)return null;if(g.lock)return g.lock;let b=null;for(const w of g.words)if(!w.hit&&(!b||w.y>b.y))b=w;return b}
-function gameInput(){
-  const g=G,s=ta.value.replace(/[\n\t ]/g,'');ta.value='';ta.setSelectionRange(0,0);
+/* phone keyboards (and any input method) build a word up in one go, sending it again with each letter: type only what is new,
+   and leave the box alone until they are done, or letters would come twice */
+let gComp='';
+/* a phone's keyboard must not capitalise or correct the letters in a game; the writing page keeps its own setting */
+function taGame(on){ta.setAttribute('autocapitalize',on?'none':'sentences');if(on)ta.setAttribute('autocorrect','off');else ta.removeAttribute('autocorrect')}
+ta.addEventListener('compositionstart',()=>{gComp=''});
+ta.addEventListener('compositionend',()=>{if(!G)return;const c=gComp;gComp='';gameNew(ta.value,c);ta.value=''});
+const gClean=s=>s.replace(/[\s\u200b-\u200d\u2060\ufeff]/g,''); /* spaces, seen or unseen (a Khmer space bar sends an invisible one), are never a mistake */
+function gameNew(v,had){if(v.startsWith(had))for(const ch of v.slice(had.length))gameType(ch)}
+function gameInput(e){
+  if(e&&e.isComposing){const v=ta.value,had=gComp;gComp=v;gameNew(v,had);return}
+  const s=ta.value;ta.value='';ta.setSelectionRange(0,0);gameType(s);
+}
+/* does s type the next letters of w? Capitals count as small letters (caps lock, a phone's capital first letter), and under a
+   consonant ្ត and ្ដ look exactly the same, so either is right */
+function gameFits(w,s){const c=[...s],n=w.n;if(n+c.length>w.ch.length)return false;
+  return c.every((x,i)=>{const y=w.ch[n+i];return x===y||x.toLowerCase()===y.toLowerCase()||(w.ch[n+i-1]==='្'&&'តដ'.includes(x)&&'តដ'.includes(y))})}
+function gameType(s){
+  const g=G;s=gClean(s);if(!g)return;
   if(g.over){if(performance.now()-g.overT>700)gameRestart();return}
   if(g.paused){gPause(false);return} /* the first key just wakes the game */
   if(!s)return;
   let w=g.lock;
-  if(!w){let b=null;for(const x of g.words)if(!x.hit&&x.t.startsWith(s)&&(!b||x.y>b.y))b=x;if(b)w=g.lock=b}
-  if(w&&w.ch.slice(w.n).join('').startsWith(s)){
+  if(!w){let b=null;for(const x of g.words)if(!x.hit&&gameFits(x,s)&&(!b||x.y>b.y))b=x;if(b)w=g.lock=b}
+  if(w&&gameFits(w,s)){
     /* a right key: the archer shoots, and the arrow flies true to the word */
     const k=[...s].length;w.n+=k;g.combo++;g.kOk=(g.kOk||0)+k;const m=gMult();g.score+=10*k*m;g.sayL=kidLetters()?s:null;gameTier();if(g.sayL)voxLetter(g.sayL);
     const last=w.n>=w.ch.length;if(last){w.hit=true;g.lock=null;g.score+=(w.ch.length*5+Math.min(g.combo,30))*m*(w.rep?2:1)} /* a repeated word counts double */
@@ -3070,7 +3091,7 @@ function spdPaint(){const b=$('gameSpd'),x=S.gx||1;b.textContent=String(x).repla
 function gPadR(g){const pr=$('page').getBoundingClientRect();let L=pr.right;document.querySelectorAll('.hud .hb').forEach(b=>{if(!b.offsetParent)return;const r=b.getBoundingClientRect();if(r.width&&r.left>pr.left+pr.width/2)L=Math.min(L,r.left)});g.padR=Math.max(58,pr.right-L+10)}
 $('gameSpd').addEventListener('click',()=>{const i=SPX.indexOf(S.gx||1);S.gx=SPX[(i+1)%SPX.length];save();spdPaint();toast('ល្បឿន · Speed '+S.gx+'×');if(G)G.last=performance.now();focusTa()});
 spdPaint();
-$('gameKb').addEventListener('click',()=>{if(!G)return;setOsk(!S.osk);device.classList.toggle('nokeys',!S.osk);toast(S.osk?'Machine keys on':'Machine keys off · use your device keyboard');setTimeout(()=>{if(G){gameSize();focusTa()}},120)});
+$('gameKb').addEventListener('click',()=>{if(!G)return;setOsk(!S.osk);device.classList.toggle('nokeys',!S.osk);toast(S.osk?'Machine keys on':'Machine keys off · use your device keyboard');focusTa();setTimeout(()=>{if(G){gameSize();focusTa()}},120)});
 $('gcv').addEventListener('click',e=>{if(G&&G.over){const m=G.btnMenu,r=$('gcv').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
   if(m&&x>=m.x-6&&x<=m.x+m.w+6&&y>=m.y-6&&y<=m.y+m.h+6){showMenu();return}if(performance.now()-G.overT>700)gameRestart();return}if(G&&G.paused&&G.spdBtns){const r=$('gcv').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,b=G.spdBtns.find(q=>x>=q.x-3&&x<=q.x+q.w+3&&y>=q.y-6&&y<=q.y+q.h+6);
     if(b){S.gx=b.v;save();spdPaint();haptic('light');focusTa();return}

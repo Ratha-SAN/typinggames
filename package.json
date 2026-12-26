@@ -7,6 +7,6 @@
     "three": "^0.187.0"
   },
   "scripts": {
-    "test:inkbow": "node tests/inkbow-desktop.test.js && node tests/inkbow-learn.test.js && node tests/inkbow-lesson-flow.test.js"
+    "test:inkbow": "node tests/inkbow-desktop.test.js && node tests/inkbow-learn.test.js && node tests/inkbow-lesson-flow.test.js && node tests/inkbow-typing.test.js"
   }
 }
