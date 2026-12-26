@@ -28,3 +28,5 @@ jobs:
         run: node tests/inkbow-learn.test.js
       - name: Lesson flow (steady stream, orientation speed, rotation, round roll-over)
         run: node tests/inkbow-lesson-flow.test.js
+      - name: Typing (computer keys, phone keyboard, on-screen heads, no unfair mistakes)
+        run: node tests/inkbow-typing.test.js
